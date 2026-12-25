@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="amoled_black">#FF000000</color>
+    <color name="obsidian_vignette">#FF0E0B1A</color>
+    <color name="prism_violet">#FF8B5CF6</color>
+    <color name="prism_lavender">#FFC4B5FD</color>
+    <color name="prism_emerald">#FF10B981</color>
+    <color name="ic_launcher_bg_color">#FF000200</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>

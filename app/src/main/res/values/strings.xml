@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">GlassEdge</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_trades">Trades</string>
+    <string name="nav_log">Log</string>
+    <string name="nav_analytics">Analytics</string>
+    <string name="nav_playbook">Playbook</string>
+    <string name="action_sync_now">Sync Now</string>
+    <string name="action_save_sync">Save &amp; Sync</string>
+    <string name="action_save_draft">Save Draft</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_approve_write">Approve &amp; Write</string>
+    <string name="action_read_only">Read-Only Mode</string>
+    <string name="cd_app_logo">GlassEdge prism logo</string>
+    <string name="cd_sync_status">Sync status indicator</string>
+    <string name="cd_close">Close</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_filter">Toggle filters</string>
+    <string name="cd_settings">Open settings</string>
+    <string name="cd_chart_image">Trade chart screenshot</string>
+</resources>

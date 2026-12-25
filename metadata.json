@@ -1,0 +1,6 @@
+{
+  "name": "GlassEdge",
+  "description": "Liquid-glass trading journal with offline-first Room storage, Confluence Lab analytics, Google Drive sync, and safe bidirectional Obsidian Vault integration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
