@@ -11,7 +11,6 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
-import com.example.R
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -53,15 +52,24 @@ class FirebaseAuthHelper(private val appContext: Context) {
         awaitClose { auth.removeAuthStateListener(listener) }
     }
 
-    private fun webClientId(): String = appContext.getString(R.string.default_web_client_id)
+    private fun webClientId(): String? {
+        val resId = appContext.resources.getIdentifier(
+            "default_web_client_id",
+            "string",
+            appContext.packageName
+        )
+        if (resId == 0) return null
+        return appContext.getString(resId).takeIf { it.isNotBlank() }
+    }
 
     suspend fun attemptAutoSignIn(context: Context): Result<FirebaseUser?> {
         if (auth.currentUser != null) return Result.success(auth.currentUser)
+        val clientId = webClientId() ?: return Result.success(null)
         val activity = context.findActivity() ?: return Result.success(null)
         return try {
             val googleIdOption = GetGoogleIdOption.Builder()
                 .setFilterByAuthorizedAccounts(true)
-                .setServerClientId(webClientId())
+                .setServerClientId(clientId)
                 .setAutoSelectEnabled(true)
                 .build()
             val request = GetCredentialRequest.Builder()
@@ -87,10 +95,14 @@ class FirebaseAuthHelper(private val appContext: Context) {
     }
 
     suspend fun onGoogleSignInClicked(context: Context): Result<FirebaseUser> {
+        val clientId = webClientId()
+            ?: return Result.failure(
+                IllegalStateException("Google Sign-In isn't configured in this build. Add app/google-services.json (or GOOGLE_SERVICES_JSON_BASE64 secret in GitHub Actions) and rebuild.")
+            )
         val activity = context.findActivity()
             ?: return Result.failure(IllegalStateException("Unable to open Google Sign-In from this screen."))
         return try {
-            val signInOption = GetSignInWithGoogleOption.Builder(webClientId()).build()
+            val signInOption = GetSignInWithGoogleOption.Builder(clientId).build()
             val request = GetCredentialRequest.Builder()
                 .addCredentialOption(signInOption)
                 .build()
