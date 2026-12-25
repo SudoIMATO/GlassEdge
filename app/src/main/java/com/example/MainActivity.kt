@@ -43,7 +43,6 @@ import com.example.ui.components.GitHubUpdateDialog
 import com.example.ui.components.LiquidSplashOverlay
 import com.example.ui.glass.AmbientLiquidBackground
 import com.example.ui.glass.FloatingGlassCapsule
-import com.example.ui.glass.LiquidDropOverlayHost
 import com.example.ui.glass.ProvideLiquidClock
 import com.example.ui.screens.*
 import com.example.ui.theme.GlassEdgeTheme
@@ -132,13 +131,8 @@ private fun GlassEdgeRoot(vm: GlassEdgeViewModel) {
     var editingTrade by remember { mutableStateOf<TradeRecord?>(null) }
     var showAnimatedSplash by remember { mutableStateOf(true) }
 
-    // Global Water-Drop Ripple Overlay wraps EVERY pixel of the app
-    LiquidDropOverlayHost(
-        modifier = Modifier.fillMaxSize(),
-        tint = Color.White
-    ) {
-        AmbientLiquidBackground(modifier = Modifier.fillMaxSize()) {
-            Box(modifier = Modifier.fillMaxSize()) {
+    AmbientLiquidBackground(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize()) {
                 // Full edge-to-edge scrolling space (scrolls transparently behind status bar & floating nav capsule!)
                 val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
                 val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -317,7 +311,6 @@ private fun GlassEdgeRoot(vm: GlassEdgeViewModel) {
                 if (showAnimatedSplash) {
                     LiquidSplashOverlay(onFinished = { showAnimatedSplash = false })
                 }
-            }
         }
     }
 

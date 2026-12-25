@@ -7,9 +7,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -17,11 +18,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.core.model.*
 import com.example.ui.components.LiquidChip
 import com.example.ui.glass.HeroLiquidGlassCard
@@ -45,7 +49,7 @@ fun QuickLogSheet(
 ) {
     val palette = LocalGlassPalette.current
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scrollState = rememberScrollState()
     val nowNy = remember { ZonedDateTime.now(ZoneId.of("America/New_York")) }
     val tradeId = remember(initialTrade) { initialTrade?.id ?: UUID.randomUUID().toString() }
 
@@ -96,29 +100,99 @@ fun QuickLogSheet(
         }
     }
 
-    ModalBottomSheet(
+    fun buildRecord(isDraft: Boolean): TradeRecord {
+        val pnlVal = pnlText.toDoubleOrNull() ?: 0.0
+        val risk = settings.riskPerTradeUsd.takeIf { it > 0 } ?: 20.0
+        return (initialTrade ?: TradeRecord(id = tradeId)).copy(
+            symbol = symbol.ifBlank { "NAS100" },
+            date = date.trim().take(10),
+            entryTime = entryTime.trim(),
+            exitTime = exitTime.trim(),
+            direction = direction,
+            pnl = pnlVal,
+            entryPrice = entryPrice.toDoubleOrNull(),
+            exitPrice = exitPrice.toDoubleOrNull(),
+            stopLoss = stopLoss.toDoubleOrNull(),
+            stopLossUnit = stopLossUnit,
+            target = target.toDoubleOrNull(),
+            sizeQty = sizeQty.toDoubleOrNull() ?: 1.0,
+            realizedRr = pnlVal / risk,
+            mae = mae.toDoubleOrNull()?.let { kotlin.math.abs(it) },
+            mfe = mfe.toDoubleOrNull()?.let { kotlin.math.abs(it) },
+            maeR = maeR.toDoubleOrNull()?.let { kotlin.math.abs(it) }
+                ?: com.example.core.math.TradeCalculator.computeExcursionR(
+                    rawExcursion = mae.toDoubleOrNull(),
+                    entryPrice = entryPrice.toDoubleOrNull(),
+                    stopLoss = stopLoss.toDoubleOrNull(),
+                    stopLossUnit = stopLossUnit,
+                    riskPerTradeUsd = settings.riskPerTradeUsd
+                ),
+            mfeR = mfeR.toDoubleOrNull()?.let { kotlin.math.abs(it) }
+                ?: com.example.core.math.TradeCalculator.computeExcursionR(
+                    rawExcursion = mfe.toDoubleOrNull(),
+                    entryPrice = entryPrice.toDoubleOrNull(),
+                    stopLoss = stopLoss.toDoubleOrNull(),
+                    stopLossUnit = stopLossUnit,
+                    riskPerTradeUsd = settings.riskPerTradeUsd
+                ),
+            tradeNumber = tradeNumber.toIntOrNull()?.coerceAtLeast(1) ?: 1,
+            followedPlan = followedPlan,
+            grade = grade,
+            movedToBe = movedToBe,
+            beImpact = if (movedToBe) beImpact else BeImpact.NA,
+            playbook = playbook.toList(),
+            confluences = confluences.toList(),
+            confirmations = confirmations.toList(),
+            bonus = bonus.toList(),
+            liquidityTarget = liqTarget.toList(),
+            mistakes = mistakes.toList(),
+            positiveEmotions = posEmo.toList(),
+            negativeEmotions = negEmo.toList(),
+            chartAttachments = attachments,
+            notesMarkdown = notes,
+            isDraft = isDraft,
+            account = settings.accountName,
+            strategy = settings.defaultStrategy
+        )
+    }
+
+    Dialog(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = androidx.compose.ui.graphics.Color(0xE80C0F14),
-        scrimColor = palette.canvas.copy(alpha = 0.65f),
-        modifier = Modifier.testTag("quick_log_sheet")
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
     ) {
-        LazyColumn(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.92f)
-                .padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .fillMaxSize()
+                .background(palette.canvas.copy(alpha = 0.72f))
+                .testTag("quick_log_sheet"),
+            contentAlignment = Alignment.BottomCenter
         ) {
-            item(key = "title") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.94f)
+                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .background(Color(0xF50B0E13))
+                    .border(
+                        width = 0.8.dp,
+                        color = Color.White.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+                    )
+                    .imePadding()
+            ) {
+                // Pinned Header
                 Row(
-                    Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 18.dp, end = 8.dp, top = 14.dp, bottom = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        if (initialTrade == null) "Quick Log Trade" else "Edit Trade",
+                        if (initialTrade == null) "Log Trade" else "Edit Trade",
                         style = MaterialTheme.typography.headlineMedium,
                         color = palette.textPrimary
                     )
@@ -126,12 +200,20 @@ fun QuickLogSheet(
                         Icon(Icons.Rounded.Close, contentDescription = "Close sheet", tint = palette.textSecondary)
                     }
                 }
-            }
+                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
 
-            // Direction + P&L + Date/Time
-            item(key = "core_inputs") {
-                HeroLiquidGlassCard(cornerRadius = 18.dp) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Smooth deterministic scrollable body (no LazyColumn height-estimation jumps!)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(scrollState)
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Direction + P&L + Date/Time
+                    HeroLiquidGlassCard(cornerRadius = 18.dp) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             LiquidChip(
                                 label = "Long",
@@ -168,13 +250,11 @@ fun QuickLogSheet(
                             GlassField(entryTime, { entryTime = it }, "Entry Time (NY)", Modifier.weight(1f))
                             GlassField(exitTime, { exitTime = it }, "Exit Time (NY)", Modifier.weight(1f))
                         }
-                    }
                 }
             }
 
             // Execution Prices + Points vs Price Toggle + MFE/MAE
-            item(key = "prices") {
-                HeroLiquidGlassCard(cornerRadius = 18.dp) {
+            HeroLiquidGlassCard(cornerRadius = 18.dp) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text("STOP LOSS UNIT", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
@@ -230,13 +310,11 @@ fun QuickLogSheet(
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                             color = palette.textMuted
                         )
-                    }
                 }
             }
 
             // Grade, Plan & BE Controls
-            item(key = "grade_plan") {
-                HeroLiquidGlassCard(cornerRadius = 18.dp) {
+            HeroLiquidGlassCard(cornerRadius = 18.dp) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("EXECUTION GRADE", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -259,13 +337,11 @@ fun QuickLogSheet(
                                 }
                             }
                         }
-                    }
                 }
             }
 
             // Taxonomy Chip Groups
-            item(key = "taxonomy") {
-                HeroLiquidGlassCard(cornerRadius = 18.dp) {
+            HeroLiquidGlassCard(cornerRadius = 18.dp) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         TagSelectorSection("Playbook", TaxonomyDefaults.playbooks, playbook, palette.accentPrimary,
                             onToggle = { t -> playbook = playbook.toggle(t) },
@@ -291,13 +367,11 @@ fun QuickLogSheet(
                         TagSelectorSection("Negative Emotions", TaxonomyDefaults.negativeEmotions, negEmo, SemanticColors.Loss,
                             onToggle = { t -> negEmo = negEmo.toggle(t) },
                             onAddCustom = { customTagDialogFor = "NegEmo" })
-                    }
                 }
             }
 
             // Chart Screenshot Slots (Photo Picker -> .webp)
-            item(key = "charts") {
-                HeroLiquidGlassCard(cornerRadius = 18.dp) {
+            HeroLiquidGlassCard(cornerRadius = 18.dp) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("ATTACH CHARTS (COMPRESSED TO .WEBP)", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -317,13 +391,11 @@ fun QuickLogSheet(
                         if (attachments.isNotEmpty()) {
                             Text("${attachments.size} chart(s) attached: ${attachments.joinToString()}", style = MaterialTheme.typography.bodySmall, color = SemanticColors.Win)
                         }
-                    }
                 }
             }
 
             // Notes
-            item(key = "notes") {
-                OutlinedTextField(
+            OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
                     label = { Text("Execution Notes") },
@@ -337,68 +409,21 @@ fun QuickLogSheet(
                         focusedTextColor = palette.textPrimary,
                         unfocusedTextColor = palette.textPrimary
                     )
-                )
-            }
+            )
 
-            // Save Actions
-            item(key = "actions") {
-                fun buildRecord(isDraft: Boolean): TradeRecord {
-                    val pnlVal = pnlText.toDoubleOrNull() ?: 0.0
-                    val risk = settings.riskPerTradeUsd.takeIf { it > 0 } ?: 20.0
-                    return (initialTrade ?: TradeRecord(id = tradeId)).copy(
-                        symbol = symbol.ifBlank { "NAS100" },
-                        date = date.trim().take(10),
-                        entryTime = entryTime.trim(),
-                        exitTime = exitTime.trim(),
-                        direction = direction,
-                        pnl = pnlVal,
-                        entryPrice = entryPrice.toDoubleOrNull(),
-                        exitPrice = exitPrice.toDoubleOrNull(),
-                        stopLoss = stopLoss.toDoubleOrNull(),
-                        stopLossUnit = stopLossUnit,
-                        target = target.toDoubleOrNull(),
-                        sizeQty = sizeQty.toDoubleOrNull() ?: 1.0,
-                        realizedRr = pnlVal / risk,
-                        mae = mae.toDoubleOrNull()?.let { kotlin.math.abs(it) },
-                        mfe = mfe.toDoubleOrNull()?.let { kotlin.math.abs(it) },
-                        maeR = maeR.toDoubleOrNull()?.let { kotlin.math.abs(it) }
-                            ?: com.example.core.math.TradeCalculator.computeExcursionR(
-                                rawExcursion = mae.toDoubleOrNull(),
-                                entryPrice = entryPrice.toDoubleOrNull(),
-                                stopLoss = stopLoss.toDoubleOrNull(),
-                                stopLossUnit = stopLossUnit,
-                                riskPerTradeUsd = settings.riskPerTradeUsd
-                            ),
-                        mfeR = mfeR.toDoubleOrNull()?.let { kotlin.math.abs(it) }
-                            ?: com.example.core.math.TradeCalculator.computeExcursionR(
-                                rawExcursion = mfe.toDoubleOrNull(),
-                                entryPrice = entryPrice.toDoubleOrNull(),
-                                stopLoss = stopLoss.toDoubleOrNull(),
-                                stopLossUnit = stopLossUnit,
-                                riskPerTradeUsd = settings.riskPerTradeUsd
-                            ),
-                        tradeNumber = tradeNumber.toIntOrNull()?.coerceAtLeast(1) ?: 1,
-                        followedPlan = followedPlan,
-                        grade = grade,
-                        movedToBe = movedToBe,
-                        beImpact = if (movedToBe) beImpact else BeImpact.NA,
-                        playbook = playbook.toList(),
-                        confluences = confluences.toList(),
-                        confirmations = confirmations.toList(),
-                        bonus = bonus.toList(),
-                        liquidityTarget = liqTarget.toList(),
-                        mistakes = mistakes.toList(),
-                        positiveEmotions = posEmo.toList(),
-                        negativeEmotions = negEmo.toList(),
-                        chartAttachments = attachments,
-                        notesMarkdown = notes,
-                        isDraft = isDraft,
-                        account = settings.accountName,
-                        strategy = settings.defaultStrategy
-                    )
-                }
+            Spacer(Modifier.height(8.dp))
+                } // end scrollable form column
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Pinned Bottom Actions (always accessible above navigation bar!)
+                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xF80B0E13))
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     OutlinedButton(
                         onClick = { onSave(buildRecord(isDraft = true), false) },
                         modifier = Modifier.weight(1f).height(50.dp),

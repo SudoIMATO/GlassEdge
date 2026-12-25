@@ -143,43 +143,6 @@ fun TradesScreen(
                     }
                 }
 
-                // Prominent Quick Log / Log Trade glass pills
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    HeroLiquidGlassCard(
-                        cornerRadius = 22.dp,
-                        onClick = onQuickLog,
-                        modifier = Modifier.weight(1f).height(46.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxSize(),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Rounded.Bolt, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Quick Log", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = androidx.compose.ui.graphics.Color.White)
-                        }
-                    }
-                    HeroLiquidGlassCard(
-                        cornerRadius = 22.dp,
-                        onClick = onQuickLog,
-                        modifier = Modifier.weight(1f).height(46.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxSize(),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Log Trade", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = androidx.compose.ui.graphics.Color.White)
-                        }
-                    }
-                }
-
                 // Sleek 2x2 Monochrome Performance Summary Grid
                 val coreSummary = remember(trades, settings) {
                     com.example.core.math.AnalyticsEngine.computeCoreMetrics(trades.filter { !it.isDeleted }, settings)

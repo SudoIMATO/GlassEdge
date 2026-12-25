@@ -1,11 +1,11 @@
 <div align="center">
   <img src="public/app-icon.png" alt="GlassEdge App Icon" width="140" height="140" />
 
-  <h1>GlassEdge <small>v2.0</small></h1>
+  <h1>GlassEdge <small>v2.1</small></h1>
   <p><strong>A fluid, offline-first liquid-glass Trading Journal with Confluence Lab analytics, Firebase Google Sign-In, cloud sync, and safe bidirectional Obsidian Vault integration.</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/Version-v2.0-8B5CF6?style=for-the-badge" alt="Version v2.0" />
+    <img src="https://img.shields.io/badge/Version-v2.1-8B5CF6?style=for-the-badge" alt="Version v2.1" />
     <img src="https://img.shields.io/badge/Android-API%2024%2B-10B981?style=for-the-badge&logo=android&logoColor=white" alt="Android API 24+" />
     <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin Jetpack Compose" />
     <img src="https://img.shields.io/badge/Storage-Room%20%7C%20Drive%20%7C%20Obsidian-22D3EE?style=for-the-badge" alt="Room Drive Obsidian" />
@@ -32,11 +32,11 @@
 
 ---
 
-## Architecture (`v2.0`)
+## Architecture (`v2.1`)
 
 ```
 +-----------------------------------------------------------------------+
-|                        GlassEdge v2.0 (Android)                       |
+|                        GlassEdge v2.1 (Android)                       |
 |      MainActivity + SplashScreen + Edge-to-Edge + LiquidClock         |
 +-----------------------------------------------------------------------+
 |  UI Screens (Jetpack Compose + Material 3)                            |
@@ -158,7 +158,7 @@ APK output: `app/build/outputs/apk/debug/app-debug.apk`
 ### Automated GitHub Actions Releases
 - Workflow: `.github/workflows/build-apk.yml`
 - Triggers on pushes to `main`, `v*` tags, and manual `workflow_dispatch`.
-- Outputs renamed artifact: **`GlassEdge-v2.0.apk`** and attaches it to GitHub Releases on `v*` tags.
+- Outputs renamed artifact: **`GlassEdge-v2.1.apk`** and attaches it to GitHub Releases on `v*` tags.
 - **Persistent Signing Setup (Required Once):** Add a GitHub Actions secret named `DEBUG_KEYSTORE_BASE64` under **GitHub → Settings → Secrets and variables → Actions** matching your project's `debug.keystore.base64` so every APK update shares the same signature (avoiding `INSTALL_FAILED_UPDATE_INCOMPATIBLE`).
 
 ---
