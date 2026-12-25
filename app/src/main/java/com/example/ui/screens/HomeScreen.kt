@@ -59,11 +59,15 @@ fun HomeScreen(
     val nyAmLive = remember { TradeCalculator.isInsideNyAmSession() }
     var selectedDay by remember { mutableStateOf<CalendarDaySummary?>(null) }
 
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+
     LazyColumn(
+        state = listState,
         modifier = modifier
             .fillMaxSize()
             .testTag("home_screen"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 120.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = navBarBottom + 112.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Account & Model Charter Header + Living Sync Pill
@@ -152,112 +156,101 @@ fun HomeScreen(
             }
         }
 
-        // 2x2 Glass Hero Cards
-        item(key = "hero_grid_1") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+        // Centered Hero Total P&L Block
+        item(key = "hero_total_pnl") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Card 1: Prop Target Progress Ring
-                HeroLiquidGlassCard(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(172.dp),
-                    accentTint = if (core.netPnl >= 0) SemanticColors.Win else SemanticColors.Loss
+                Text(
+                    text = "TOTAL P&L",
+                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.4.sp),
+                    color = palette.textMuted
+                )
+                Text(
+                    text = TradeCalculator.formatUsd(core.netPnl),
+                    style = TabularMonoStyle.copy(fontSize = 42.sp, fontWeight = FontWeight.Bold),
+                    color = Color.White
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(14.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.SpaceBetween
+                    CompactPillBadge("W/L", "${core.wins}W / ${core.losses}L")
+                    CompactPillBadge("Streak", core.currentStreakLabel)
+                    CompactPillBadge("DD Left", TradeCalculator.formatUsd(risk.drawdownBufferLeft, false))
+                }
+            }
+        }
+
+        // Performance Summary Card (Segmented Win-Rate Gauge, W/L Bar, Avg Win RR Slider, Avg W/L Bars)
+        item(key = "performance_card") {
+            HeroLiquidGlassCard(cornerRadius = 22.dp) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Text("PERFORMANCE", style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp), color = palette.textSecondary)
                         Text(
-                            "PROP TARGET",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.textSecondary
-                        )
-                        LiquidProgressRing(
-                            progress = (risk.targetProgressPct / 100.0).toFloat(),
-                            centerTitle = TradeCalculator.formatUsd(core.netPnl),
-                            centerSubtitle = "/ ${TradeCalculator.formatUsd(settings.profitTargetUsd, false)}",
-                            ringSize = 86.dp,
-                            accentColor = if (core.netPnl >= 0) SemanticColors.Win else SemanticColors.Loss
-                        )
-                        Text(
-                            text = "DD left ${TradeCalculator.formatUsd(risk.drawdownBufferLeft, false)}",
-                            style = TabularMonoStyle.copy(fontSize = 11.sp),
-                            color = palette.textSecondary
+                            "Full analytics →",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = Color.White.copy(alpha = 0.85f),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(onClick = onOpenConfluenceLab)
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
-                }
-
-                // Card 2: Streak & Charter Adherence
-                HeroLiquidGlassCard(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(172.dp),
-                    accentTint = palette.accentPrimary
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("CHARTER", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
-                            val streakColor = when (core.currentStreakType) {
-                                TradeResult.WIN -> SemanticColors.Win
-                                TradeResult.LOSS -> SemanticColors.Loss
-                                else -> SemanticColors.BreakEven
+                        SegmentedWinRateGauge(winRatePct = core.exBeWinRate, size = 94.dp)
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("Wins / losses", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
+                                CompactPillBadge("", "${core.totalTrades} trades")
+                            }
+                            WinsLossesCapsuleBar(wins = core.wins, losses = core.losses)
+                        }
+                    }
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("Avg win RR", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                                CompactPillBadge("PF", TradeCalculator.formatPf(core.profitFactor))
                             }
                             Text(
-                                core.currentStreakLabel,
-                                style = TabularMonoStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
-                                color = streakColor,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(streakColor.copy(alpha = 0.16f))
-                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                                TradeCalculator.formatR(core.avgWinR, showSign = false),
+                                style = TabularMonoStyle.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold),
+                                color = Color.White
                             )
+                            RrSliderBar(avgWinR = core.avgWinR)
                         }
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Plan Adh.", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
-                                Text(
-                                    TradeCalculator.formatPct(core.planAdherencePct),
-                                    style = TabularMonoStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
-                                    color = palette.textPrimary
-                                )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("Avg win / loss", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                                val ratio = if (kotlin.math.abs(core.avgLossUsd) > 0.01) core.avgWinUsd / kotlin.math.abs(core.avgLossUsd) else 0.0
+                                CompactPillBadge("", "${String.format(Locale.US, "%.1f", ratio)}:1")
                             }
-                            LinearProgressIndicator(
-                                progress = { (core.planAdherencePct / 100.0).toFloat().coerceIn(0f, 1f) },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(5.dp)
-                                    .clip(RoundedCornerShape(3.dp)),
-                                color = SemanticColors.Win,
-                                trackColor = palette.glassBorder.copy(alpha = 0.25f)
-                            )
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Trade #1", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
-                                Text(
-                                    TradeCalculator.formatPct(core.trade1CompliancePct),
-                                    style = TabularMonoStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
-                                    color = palette.accentTertiary
-                                )
-                            }
+                            AvgWinLossBars(avgWinUsd = core.avgWinUsd, avgLossUsd = core.avgLossUsd)
                         }
-                        Text(
-                            "Max ${settings.maxTradesPerDay}/day • 1:1 RR",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
-                            color = palette.textMuted
-                        )
                     }
                 }
             }
@@ -372,150 +365,55 @@ fun HomeScreen(
             }
         }
 
-        // Equity Sparkline Card
+        // Cumulative P&L Card (Monochrome silky monotone spline with axis & date labels)
         item(key = "sparkline") {
-            HeroLiquidGlassCard(cornerRadius = 20.dp) {
-                Column(modifier = Modifier.padding(14.dp)) {
+            HeroLiquidGlassCard(cornerRadius = 22.dp) {
+                Column(modifier = Modifier.padding(16.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("EQUITY TRAJECTORY", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("CUMULATIVE P&L", style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp), color = palette.textSecondary)
+                            Text("All time", style = MaterialTheme.typography.labelSmall, color = palette.textMuted)
+                        }
                         Text(
-                            "Avg Hold ${core.avgHoldMin.toInt()}m",
-                            style = TabularMonoStyle.copy(fontSize = 11.sp),
-                            color = palette.textSecondary
+                            TradeCalculator.formatUsd(core.netPnl),
+                            style = TabularMonoStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                            color = Color.White
                         )
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     EquitySparkline(
                         points = analytics.equityCurve,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(92.dp)
+                            .height(162.dp)
                     )
                 }
             }
         }
 
-        // Interactive Month P&L Calendar
+        // This Week vertical capsule bars
+        item(key = "this_week_bars") {
+            ThisWeekBarsCard(trades = recentTrades, settings = settings)
+        }
+
+        // Interactive 5-axis Liquid Score Radar
+        item(key = "liquid_score_radar") {
+            LiquidScoreRadarCard(analytics = analytics, settings = settings)
+        }
+
+        // Rebuilt Monochrome P&L Calendar (fixes broken opaque gray boxes!)
         item(key = "calendar") {
-            HeroLiquidGlassCard(cornerRadius = 22.dp) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(onClick = { onShiftMonth(-1) }) {
-                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Previous month", tint = palette.textPrimary)
-                        }
-                        Text(
-                            text = "${calendarMonth.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)} ${calendarMonth.year}",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = palette.textPrimary
-                        )
-                        IconButton(onClick = { onShiftMonth(1) }) {
-                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Next month", tint = palette.textPrimary)
-                        }
-                    }
-
-                    // Header row (M T W T F S S | Wk)
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        listOf("M", "T", "W", "T", "F", "S", "S", "Wk").forEach { d ->
-                            Text(
-                                text = d,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = palette.textMuted,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.weight(if (d == "Wk") 1.25f else 1f)
-                            )
-                        }
-                    }
-
-                    calendarWeeks.forEach { week ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            week.days.forEach { day ->
-                                if (day == null) {
-                                    Spacer(modifier = Modifier.weight(1f).height(38.dp))
-                                } else {
-                                    val bg = when {
-                                        day.tradeCount == 0 -> palette.glassBase.copy(alpha = 0.35f)
-                                        day.pnl > settings.breakevenThreshold -> SemanticColors.Win.copy(alpha = 0.28f)
-                                        day.pnl < -settings.breakevenThreshold -> SemanticColors.Loss.copy(alpha = 0.28f)
-                                        else -> SemanticColors.BreakEven.copy(alpha = 0.32f)
-                                    }
-                                    val borderCol = when {
-                                        day.tradeCount == 0 -> Color.Transparent
-                                        day.pnl > settings.breakevenThreshold -> SemanticColors.Win.copy(alpha = 0.6f)
-                                        day.pnl < -settings.breakevenThreshold -> SemanticColors.Loss.copy(alpha = 0.6f)
-                                        else -> SemanticColors.BreakEven.copy(alpha = 0.5f)
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(38.dp)
-                                            .clip(RoundedCornerShape(9.dp))
-                                            .background(bg)
-                                            .border(0.8.dp, borderCol, RoundedCornerShape(9.dp))
-                                            .clickable(enabled = day.tradeCount > 0) {
-                                                selectedDay = day
-                                            },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            Text(
-                                                "${day.dayOfMonth}",
-                                                style = TabularMonoStyle.copy(fontSize = 10.sp),
-                                                color = if (day.tradeCount > 0) palette.textPrimary else palette.textMuted
-                                            )
-                                            if (day.tradeCount > 0) {
-                                                Text(
-                                                    TradeCalculator.formatUsd(day.pnl, showSign = false),
-                                                    style = TabularMonoStyle.copy(fontSize = 8.sp, fontWeight = FontWeight.Bold),
-                                                    color = if (day.pnl > 0) SemanticColors.Win else if (day.pnl < 0) SemanticColors.Loss else palette.textSecondary,
-                                                    maxLines = 1
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            // Weekly total cell
-                            Box(
-                                modifier = Modifier
-                                    .weight(1.25f)
-                                    .height(38.dp)
-                                    .clip(RoundedCornerShape(9.dp))
-                                    .background(palette.glassElevated.copy(alpha = 0.55f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = if (week.tradeCount == 0) "—" else TradeCalculator.formatUsd(week.weeklyPnl),
-                                    style = TabularMonoStyle.copy(fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold),
-                                    color = when {
-                                        week.tradeCount == 0 -> palette.textMuted
-                                        week.weeklyPnl > 0 -> SemanticColors.Win
-                                        week.weeklyPnl < 0 -> SemanticColors.Loss
-                                        else -> palette.textSecondary
-                                    },
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            MonochromePnlCalendarCard(
+                calendarMonth = calendarMonth,
+                calendarWeeks = calendarWeeks,
+                settings = settings,
+                onShiftMonth = onShiftMonth,
+                onDayClick = { selectedDay = it }
+            )
         }
 
         // Needs Review Banner
@@ -585,7 +483,7 @@ fun HomeScreen(
     selectedDay?.let { day ->
         AlertDialog(
             onDismissRequest = { selectedDay = null },
-            containerColor = palette.glassElevated,
+            containerColor = Color(0xEC0E1014),
             title = {
                 Row(
                     Modifier.fillMaxWidth(),

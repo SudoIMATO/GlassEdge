@@ -1,0 +1,143 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9._-]+$');
+    }
+
+    function isValidString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isValidProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && isValidString(data.email, 200)
+        && data.email.size() > 0
+        && (!('displayName' in data) || isValidString(data.displayName, 160))
+        && (!('photoUrl' in data) || isValidString(data.photoUrl, 1000))
+        && data.createdAt is timestamp
+        && data.createdAt <= request.time
+        && data.updatedAt is timestamp
+        && data.updatedAt <= request.time;
+    }
+
+    function isValidTrade(data) {
+      return data.keys().hasAll(['symbol', 'date', 'direction', 'pnl', 'createdAt', 'updatedAt'])
+        && isValidString(data.symbol, 40) && data.symbol.size() > 0
+        && isValidString(data.date, 24) && data.date.size() > 0
+        && (data.direction == 'LONG' || data.direction == 'SHORT')
+        && (data.pnl is int || data.pnl is float)
+        && (!('notesMarkdown' in data) || isValidString(data.notesMarkdown, 50000))
+        && (!('isDraft' in data) || data.isDraft is bool)
+        && (!('isDemo' in data) || data.isDemo is bool)
+        && (!('isDeleted' in data) || data.isDeleted is bool)
+        && (!('tradeNumber' in data) || data.tradeNumber is int)
+        && data.createdAt is timestamp
+        && data.createdAt <= request.time
+        && data.updatedAt is timestamp
+        && data.updatedAt <= request.time;
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll(['title', 'createdAt', 'updatedAt'])
+        && isValidString(data.title, 200) && data.title.size() > 0
+        && (!('weekStart' in data) || isValidString(data.weekStart, 24))
+        && (!('weekEnd' in data) || isValidString(data.weekEnd, 24))
+        && (!('bodyMarkdown' in data) || isValidString(data.bodyMarkdown, 100000))
+        && (!('keyLesson' in data) || isValidString(data.keyLesson, 1000))
+        && (!('focusNextWeek' in data) || isValidString(data.focusNextWeek, 1000))
+        && (!('disciplineScore' in data) || ((data.disciplineScore is int || data.disciplineScore is float) && data.disciplineScore >= 0 && data.disciplineScore <= 10))
+        && (!('isDemo' in data) || data.isDemo is bool)
+        && (!('isDeleted' in data) || data.isDeleted is bool)
+        && data.createdAt is timestamp
+        && data.createdAt <= request.time
+        && data.updatedAt is timestamp
+        && data.updatedAt <= request.time;
+    }
+
+    function isValidStrategyDoc(data, docKey) {
+      return data.keys().hasAll(['docKey', 'title', 'bodyMarkdown', 'createdAt', 'updatedAt'])
+        && data.docKey == docKey
+        && isValidString(data.title, 160) && data.title.size() > 0
+        && isValidString(data.bodyMarkdown, 120000)
+        && (!('obsidianPath' in data) || isValidString(data.obsidianPath, 300))
+        && data.createdAt is timestamp
+        && data.createdAt <= request.time
+        && data.updatedAt is timestamp
+        && data.updatedAt <= request.time;
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll(['accountName', 'createdAt', 'updatedAt'])
+        && isValidString(data.accountName, 160) && data.accountName.size() > 0
+        && data.createdAt is timestamp
+        && data.createdAt <= request.time
+        && data.updatedAt is timestamp
+        && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(userId) && isValidProfile(request.resource.data, userId);
+      allow update: if isOwner(userId)
+        && isValidProfile(request.resource.data, userId)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'displayName', 'photoUrl', 'updatedAt']);
+      allow delete: if isOwner(userId);
+
+      match /trades/{tradeId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(tradeId) && isValidTrade(request.resource.data);
+        allow update: if isOwner(userId)
+          && isValidTrade(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if isOwner(userId);
+      }
+
+      match /reviews/{reviewId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(reviewId) && isValidReview(request.resource.data);
+        allow update: if isOwner(userId)
+          && isValidReview(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if isOwner(userId);
+      }
+
+      match /docs/{docKey} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(docKey) && isValidStrategyDoc(request.resource.data, docKey);
+        allow update: if isOwner(userId)
+          && isValidStrategyDoc(request.resource.data, docKey)
+          && request.resource.data.docKey == resource.data.docKey
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if isOwner(userId);
+      }
+
+      match /settings/{settingsId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(settingsId) && isValidSettings(request.resource.data);
+        allow update: if isOwner(userId)
+          && isValidSettings(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

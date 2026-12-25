@@ -67,10 +67,10 @@ enum class StopLossUnit(val label: String) {
 }
 
 enum class GlassThemeId(val displayName: String, val subtitle: String) {
-    OBSIDIAN_AMOLED("Obsidian AMOLED", "Pure black & deep violet prism"),
-    MIDNIGHT_PRISM("Midnight Prism", "Indigo glass with cyan refraction"),
-    EMERALD_VAULT("Emerald Vault", "Deep jade smoked glass"),
-    GRAPHITE_SMOKED("Graphite Smoked", "Monochrome silver specular")
+    OBSIDIAN_AMOLED("Liquid Dark", "Pure AMOLED silver & clear glass"),
+    MIDNIGHT_PRISM("Ice Slate", "Cool cyan-tinted crystal glass"),
+    EMERALD_VAULT("Emerald Glass", "Deep jade smoked glass"),
+    GRAPHITE_SMOKED("Graphite", "Minimal chrome monochrome glass")
 }
 
 enum class MotionMode(val displayName: String, val description: String) {

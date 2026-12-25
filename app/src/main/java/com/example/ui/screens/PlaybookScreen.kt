@@ -23,11 +23,13 @@ import androidx.compose.ui.unit.sp
 import com.example.core.math.TradeCalculator
 import com.example.core.model.*
 import com.example.ui.components.LiquidChip
+import com.example.ui.components.RichMarkdownView
 import com.example.ui.glass.HeroLiquidGlassCard
 import com.example.ui.glass.SmokedGlassRowCard
 import com.example.ui.theme.LocalGlassPalette
 import com.example.ui.theme.SemanticColors
 import com.example.ui.theme.TabularMonoStyle
+import java.io.File
 import java.time.LocalDate
 import java.util.UUID
 
@@ -51,6 +53,7 @@ fun PlaybookScreen(
     onSaveReview: (WeeklyReview) -> Unit,
     onSaveDoc: (StrategyDoc) -> Unit,
     onOpenSyncCenter: () -> Unit,
+    chartFileProvider: ((String) -> File)? = null,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalGlassPalette.current
@@ -105,6 +108,7 @@ fun PlaybookScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .minimumInteractiveComponentSize()
                                         .clickable {
                                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             onToggleChecklist(idx)
@@ -112,10 +116,8 @@ fun PlaybookScreen(
                                         .padding(vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Checkbox(checked = checked, onCheckedChange = {
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onToggleChecklist(idx)
-                                    })
+                                    Checkbox(checked = checked, onCheckedChange = null)
+                                    Spacer(Modifier.width(8.dp))
                                     Text(
                                         rule,
                                         style = MaterialTheme.typography.bodySmall,
@@ -150,8 +152,12 @@ fun PlaybookScreen(
                 }
 
                 if (rulesDoc != null) {
-                    item(key = "rules_md") {
-                        EditableMarkdownCard(rulesDoc, onSaveDoc)
+                    item(key = "rules_doc") {
+                        EditableStrategyDocCard(
+                            doc = rulesDoc,
+                            onSave = onSaveDoc,
+                            chartFileProvider = chartFileProvider
+                        )
                     }
                 }
             }
@@ -173,8 +179,12 @@ fun PlaybookScreen(
                     }
                 }
                 if (setupsDoc != null) {
-                    item(key = "setups_md") {
-                        EditableMarkdownCard(setupsDoc, onSaveDoc)
+                    item(key = "setups_doc") {
+                        EditableStrategyDocCard(
+                            doc = setupsDoc,
+                            onSave = onSaveDoc,
+                            chartFileProvider = chartFileProvider
+                        )
                     }
                 }
             }
@@ -183,7 +193,10 @@ fun PlaybookScreen(
                 item(key = "new_rev_btn") {
                     Button(
                         onClick = { showNewReviewDialog = true },
-                        colors = ButtonDefaults.buttonColors(containerColor = palette.accentPrimary),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = palette.accentPrimary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = RoundedCornerShape(14.dp)
                     ) {
@@ -213,7 +226,11 @@ fun PlaybookScreen(
                                 Text("Lesson: ${rev.keyLesson}", style = MaterialTheme.typography.bodySmall, color = palette.accentTertiary)
                             }
                             if (rev.bodyMarkdown.isNotBlank()) {
-                                Text(rev.bodyMarkdown, style = MaterialTheme.typography.bodySmall, color = palette.textSecondary, maxLines = 4)
+                                RichMarkdownView(
+                                    markdown = rev.bodyMarkdown,
+                                    chartFileProvider = chartFileProvider,
+                                    maxBlocks = 4
+                                )
                             }
                         }
                     }
@@ -236,7 +253,7 @@ fun PlaybookScreen(
         var body by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showNewReviewDialog = false },
-            containerColor = palette.glassElevated,
+            containerColor = androidx.compose.ui.graphics.Color(0xEE0D1015),
             title = { Text("Create Weekly Review", color = palette.textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -246,7 +263,7 @@ fun PlaybookScreen(
                         OutlinedTextField(end, { end = it }, label = { Text("End") }, singleLine = true, modifier = Modifier.weight(1f))
                     }
                     OutlinedTextField(lesson, { lesson = it }, label = { Text("Key Lesson") }, singleLine = true)
-                    OutlinedTextField(body, { body = it }, label = { Text("Reflection (Markdown)") }, minLines = 3)
+                    OutlinedTextField(body, { body = it }, label = { Text("Reflection") }, minLines = 3)
                 }
             },
             confirmButton = {
@@ -272,24 +289,49 @@ fun PlaybookScreen(
 }
 
 @Composable
-private fun EditableMarkdownCard(doc: StrategyDoc, onSave: (StrategyDoc) -> Unit) {
+private fun EditableStrategyDocCard(
+    doc: StrategyDoc,
+    onSave: (StrategyDoc) -> Unit,
+    chartFileProvider: ((String) -> File)? = null
+) {
     val palette = LocalGlassPalette.current
     var editing by remember { mutableStateOf(false) }
     var draft by remember(doc.bodyMarkdown) { mutableStateOf(doc.bodyMarkdown) }
 
     HeroLiquidGlassCard(cornerRadius = 20.dp) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("${doc.title.uppercase()} (.MD)", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    doc.title.uppercase(),
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.8.sp
+                    ),
+                    color = palette.textSecondary
+                )
                 TextButton(onClick = {
                     if (editing) onSave(doc.copy(bodyMarkdown = draft))
                     editing = !editing
-                }) { Text(if (editing) "Save" else "Edit", color = palette.accentTertiary) }
+                }) {
+                    Text(if (editing) "Save" else "Edit", color = palette.accentTertiary)
+                }
             }
             if (editing) {
-                OutlinedTextField(draft, { draft = it }, minLines = 6, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    minLines = 6,
+                    modifier = Modifier.fillMaxWidth()
+                )
             } else {
-                Text(doc.bodyMarkdown, style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
+                RichMarkdownView(
+                    markdown = doc.bodyMarkdown,
+                    chartFileProvider = chartFileProvider
+                )
             }
         }
     }
@@ -344,7 +386,10 @@ private fun TradingSettingsEditorCard(settings: TradingSettings, onSave: (Tradin
                         )
                     )
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = palette.accentPrimary),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.accentPrimary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ),
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = RoundedCornerShape(14.dp)
             ) {

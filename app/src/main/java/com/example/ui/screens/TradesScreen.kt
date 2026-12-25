@@ -143,7 +143,111 @@ fun TradesScreen(
                     }
                 }
 
-                // Live Search Field
+                // Prominent Quick Log / Log Trade glass pills
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    HeroLiquidGlassCard(
+                        cornerRadius = 22.dp,
+                        onClick = onQuickLog,
+                        modifier = Modifier.weight(1f).height(46.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Rounded.Bolt, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Quick Log", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = androidx.compose.ui.graphics.Color.White)
+                        }
+                    }
+                    HeroLiquidGlassCard(
+                        cornerRadius = 22.dp,
+                        onClick = onQuickLog,
+                        modifier = Modifier.weight(1f).height(46.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Rounded.Add, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Log Trade", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = androidx.compose.ui.graphics.Color.White)
+                        }
+                    }
+                }
+
+                // Sleek 2x2 Monochrome Performance Summary Grid
+                val coreSummary = remember(trades, settings) {
+                    com.example.core.math.AnalyticsEngine.computeCoreMetrics(trades.filter { !it.isDeleted }, settings)
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HeroLiquidGlassCard(cornerRadius = 20.dp, modifier = Modifier.weight(1f).height(118.dp)) {
+                        Column(
+                            Modifier.fillMaxSize().padding(14.dp),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Total P&L", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                            Text(
+                                TradeCalculator.formatUsd(coreSummary.netPnl),
+                                style = TabularMonoStyle.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold),
+                                color = androidx.compose.ui.graphics.Color.White,
+                                maxLines = 1
+                            )
+                            com.example.ui.components.WinsLossesCapsuleBar(wins = coreSummary.wins, losses = coreSummary.losses)
+                        }
+                    }
+                    HeroLiquidGlassCard(cornerRadius = 20.dp, modifier = Modifier.weight(1f).height(118.dp)) {
+                        Row(
+                            Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            com.example.ui.components.SegmentedWinRateGauge(winRatePct = coreSummary.exBeWinRate, size = 72.dp)
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    coreSummary.exBeWinRate?.let { "${it.toInt()}%" } ?: "—",
+                                    style = TabularMonoStyle.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                                    color = androidx.compose.ui.graphics.Color.White
+                                )
+                                Text("${coreSummary.totalTrades} trades", style = MaterialTheme.typography.labelSmall, color = palette.textMuted)
+                            }
+                        }
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HeroLiquidGlassCard(cornerRadius = 20.dp, modifier = Modifier.weight(1f).height(114.dp)) {
+                        Column(
+                            Modifier.fillMaxSize().padding(14.dp),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("Avg win RR", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                                com.example.ui.components.CompactPillBadge("PF", TradeCalculator.formatPf(coreSummary.profitFactor))
+                            }
+                            Text(
+                                TradeCalculator.formatR(coreSummary.avgWinR, showSign = false),
+                                style = TabularMonoStyle.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold),
+                                color = androidx.compose.ui.graphics.Color.White
+                            )
+                            com.example.ui.components.RrSliderBar(avgWinR = coreSummary.avgWinR)
+                        }
+                    }
+                    HeroLiquidGlassCard(cornerRadius = 20.dp, modifier = Modifier.weight(1f).height(114.dp)) {
+                        Column(
+                            Modifier.fillMaxSize().padding(14.dp),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Avg win / loss", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                            com.example.ui.components.AvgWinLossBars(avgWinUsd = coreSummary.avgWinUsd, avgLossUsd = coreSummary.avgLossUsd)
+                        }
+                    }
+                }
+
+                // Live Search Field (fixed dark translucent background — zero white wash!)
                 OutlinedTextField(
                     value = filterState.searchQuery,
                     onValueChange = { q -> onUpdateFilter { it.copy(searchQuery = q) } },
@@ -159,10 +263,10 @@ fun TradesScreen(
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = palette.accentPrimary,
-                        unfocusedBorderColor = palette.glassBorder.copy(alpha = 0.45f),
-                        focusedContainerColor = palette.glassBase.copy(alpha = 0.72f),
-                        unfocusedContainerColor = palette.glassBase.copy(alpha = 0.55f),
+                        focusedBorderColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.55f),
+                        unfocusedBorderColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.14f),
+                        focusedContainerColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.09f),
+                        unfocusedContainerColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.05f),
                         focusedTextColor = palette.textPrimary,
                         unfocusedTextColor = palette.textPrimary
                     ),

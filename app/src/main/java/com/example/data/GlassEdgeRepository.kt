@@ -3,9 +3,12 @@ package com.example.data
 import android.net.Uri
 import com.example.core.math.DemoDataGenerator
 import com.example.core.model.*
+import com.example.data.cloud.FirestoreJournalRepository
 import com.example.data.local.*
 import com.example.data.obsidian.ObsidianVaultManager
 import com.example.data.sync.SyncEngine
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -16,7 +19,8 @@ class GlassEdgeRepository(
     private val prefsRepo: PreferencesRepository,
     val chartStorage: ChartStorageManager,
     private val obsidianManager: ObsidianVaultManager,
-    val syncEngine: SyncEngine
+    val syncEngine: SyncEngine,
+    val firestoreRepo: FirestoreJournalRepository? = null
 ) {
     val tradesFlow: Flow<List<TradeRecord>> = db.tradeDao().observeActiveTrades()
         .map { list -> list.map { it.toModel() } }
@@ -70,6 +74,9 @@ class GlassEdgeRepository(
         val now = System.currentTimeMillis()
         val updated = trade.copy(updatedAtMs = now)
         db.tradeDao().upsertTrade(updated.toEntity())
+        if (!updated.isDemo && Firebase.auth.currentUser != null) {
+            firestoreRepo?.upsertTrade(updated)
+        }
         if (syncImmediately) {
             val prefs = prefsRepo.preferencesFlow.first()
             if (prefs.autoSyncEnabled) {
@@ -81,6 +88,9 @@ class GlassEdgeRepository(
     suspend fun deleteTrade(trade: TradeRecord, moveObsidianToTrash: Boolean = true) {
         val now = System.currentTimeMillis()
         db.tradeDao().softDeleteTrade(trade.id, now)
+        if (!trade.isDemo && Firebase.auth.currentUser != null) {
+            firestoreRepo?.upsertTrade(trade.copy(isDeleted = true, updatedAtMs = now))
+        }
         if (moveObsidianToTrash && trade.obsidianRelativePath != null) {
             val prefs = prefsRepo.preferencesFlow.first()
             val uri = prefs.obsidianTreeUri
@@ -108,6 +118,9 @@ class GlassEdgeRepository(
     suspend fun saveSettings(settings: TradingSettings) {
         val updated = settings.copy(updatedAtMs = System.currentTimeMillis())
         db.settingsDao().upsertSettings(updated.toEntity())
+        if (Firebase.auth.currentUser != null) {
+            firestoreRepo?.upsertSettings(updated)
+        }
         val prefs = prefsRepo.preferencesFlow.first()
         if (!prefs.obsidianTreeUri.isNullOrBlank() && !prefs.obsidianReadOnly) {
             obsidianManager.writeSettings(prefs.obsidianTreeUri, updated)
@@ -117,6 +130,9 @@ class GlassEdgeRepository(
     suspend fun saveWeeklyReview(review: WeeklyReview) {
         val updated = review.copy(updatedAtMs = System.currentTimeMillis())
         db.weeklyReviewDao().upsertReview(updated.toEntity())
+        if (!updated.isDemo && Firebase.auth.currentUser != null) {
+            firestoreRepo?.upsertReview(updated)
+        }
         val prefs = prefsRepo.preferencesFlow.first()
         if (!prefs.obsidianTreeUri.isNullOrBlank() && !prefs.obsidianReadOnly) {
             obsidianManager.writeWeeklyReview(prefs.obsidianTreeUri, updated)
@@ -126,9 +142,31 @@ class GlassEdgeRepository(
     suspend fun saveStrategyDoc(doc: StrategyDoc) {
         val updated = doc.copy(updatedAtMs = System.currentTimeMillis())
         db.strategyDocDao().upsertDoc(updated.toEntity())
+        if (Firebase.auth.currentUser != null) {
+            firestoreRepo?.upsertStrategyDoc(updated)
+        }
         val prefs = prefsRepo.preferencesFlow.first()
         if (!prefs.obsidianTreeUri.isNullOrBlank() && !prefs.obsidianReadOnly) {
             obsidianManager.writeStrategyDoc(prefs.obsidianTreeUri, updated)
+        }
+    }
+
+    suspend fun syncWithFirebaseCloud(): Result<String> {
+        val repo = firestoreRepo ?: return Result.failure(IllegalStateException("Cloud sync unavailable"))
+        val localTrades = db.tradeDao().getAllTradesSnapshot().map { it.toModel() }
+        val localReviews = db.weeklyReviewDao().getAllReviewsSnapshot().map { it.toModel() }
+        val localDocs = db.strategyDocDao().observeDocs().first().map { it.toModel() }
+        val localSettings = db.settingsDao().getSettings()?.toModel() ?: TradingSettings()
+
+        val result = repo.syncBidirectional(localTrades, localReviews, localDocs, localSettings)
+        return result.map { summary ->
+            if (summary.pulledTrades.isNotEmpty()) {
+                db.tradeDao().upsertTrades(summary.pulledTrades.map { it.toEntity() })
+            }
+            summary.pulledReviews.forEach { db.weeklyReviewDao().upsertReview(it.toEntity()) }
+            summary.pulledDocs.forEach { db.strategyDocDao().upsertDoc(it.toEntity()) }
+            summary.pulledSettings?.let { db.settingsDao().upsertSettings(it.toEntity()) }
+            "Cloud synced • ↑${summary.pushedTrades} ↓${summary.pulledTrades.size} trades"
         }
     }
 

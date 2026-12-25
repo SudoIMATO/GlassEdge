@@ -171,9 +171,9 @@ fun AnalyticsScreen(
                     HeroLiquidGlassCard(cornerRadius = 20.dp) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("BE RULE & EXCURSION AUDIT", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
-                            MetricRow("Avg MAE on Wins", TradeCalculator.formatR(r.avgMaeRWin, false), SemanticColors.Loss)
-                            MetricRow("Avg MFE on Loss/BE", TradeCalculator.formatR(r.avgMfeRLossBe, false), SemanticColors.Win)
-                            MetricRow("Trades reaching ≥ 0.75R", "${r.countReached075R} / ${r.mfeSampleCount}", palette.accentTertiary)
+                            MetricRow("Avg MAER on Wins", TradeCalculator.formatMaeR(r.avgMaeRWin), SemanticColors.Loss)
+                            MetricRow("Avg MFER on Loss/BE", TradeCalculator.formatMfeR(r.avgMfeRLossBe), SemanticColors.Win)
+                            MetricRow("Trades reaching ≥ +0.75R", "${r.countReached075R} / ${r.mfeSampleCount}", palette.accentTertiary)
                             MetricRow("BE Saved vs Cost", "${r.beSavedCount} Saved / ${r.beCostCount} Cost (${TradeCalculator.formatUsd(r.beNetUsdImpact)})", if (r.beNetUsdImpact >= 0) SemanticColors.Win else SemanticColors.Loss)
                             HorizontalDivider(color = palette.glassBorder.copy(alpha = 0.25f))
                             Text("CHARTER ENFORCEMENT", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)

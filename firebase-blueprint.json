@@ -1,0 +1,101 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private Google-authenticated profile for a GlassEdge trader.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "Trade": {
+      "title": "Trade Record",
+      "description": "Individual trading journal execution record synced to the trader's private cloud vault.",
+      "type": "object",
+      "properties": {
+        "symbol": { "type": "string" },
+        "date": { "type": "string" },
+        "direction": { "type": "string", "enum": ["LONG", "SHORT"] },
+        "pnl": { "type": "number" },
+        "updatedAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["symbol", "date", "direction", "pnl", "createdAt", "updatedAt"]
+    },
+    "WeeklyReview": {
+      "title": "Weekly Review",
+      "description": "Weekly trading reflection and discipline review.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "weekStart": { "type": "string" },
+        "weekEnd": { "type": "string" },
+        "disciplineScore": { "type": "integer" },
+        "bodyMarkdown": { "type": "string" },
+        "keyLesson": { "type": "string" },
+        "focusNextWeek": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "createdAt", "updatedAt"]
+    },
+    "StrategyDoc": {
+      "title": "Strategy Document",
+      "description": "Editable Strategy Rules or Trade Setups playbook document.",
+      "type": "object",
+      "properties": {
+        "docKey": { "type": "string" },
+        "title": { "type": "string" },
+        "bodyMarkdown": { "type": "string" },
+        "obsidianPath": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["docKey", "title", "bodyMarkdown", "createdAt", "updatedAt"]
+    },
+    "TradingSettings": {
+      "title": "Trading Settings",
+      "description": "Prop firm limits, risk configuration, and defaults.",
+      "type": "object",
+      "properties": {
+        "accountName": { "type": "string" },
+        "riskPerTradeUsd": { "type": "number" },
+        "profitTargetUsd": { "type": "number" },
+        "maxDailyLossUsd": { "type": "number" },
+        "maxDrawdownUsd": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["accountName", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Trader's private profile document keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/trades/{tradeId}": {
+      "schema": { "$ref": "#/entities/Trade" },
+      "description": "Private cloud-synced trade records belonging to userId."
+    },
+    "/users/{userId}/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/WeeklyReview" },
+      "description": "Private weekly trading reviews belonging to userId."
+    },
+    "/users/{userId}/docs/{docKey}": {
+      "schema": { "$ref": "#/entities/StrategyDoc" },
+      "description": "Private strategy rules and setups documents belonging to userId."
+    },
+    "/users/{userId}/settings/{settingsId}": {
+      "schema": { "$ref": "#/entities/TradingSettings" },
+      "description": "Private prop firm and engine configuration belonging to userId."
+    }
+  }
+}

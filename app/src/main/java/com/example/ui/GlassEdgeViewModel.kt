@@ -11,9 +11,11 @@ import androidx.lifecycle.viewModelScope
 import com.example.core.math.AnalyticsEngine
 import com.example.core.model.*
 import com.example.data.GlassEdgeRepository
+import com.example.data.cloud.FirebaseAuthHelper
 import com.example.data.updater.GitHubUpdateChecker
 import com.example.data.updater.ReleaseInfo
 import com.example.data.updater.UpdateUiState
+import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -33,8 +35,15 @@ data class TradesFilterState(
 
 class GlassEdgeViewModel(
     private val repository: GlassEdgeRepository,
-    val updateChecker: GitHubUpdateChecker
+    val updateChecker: GitHubUpdateChecker,
+    private val firebaseAuth: FirebaseAuthHelper? = null
 ) : ViewModel() {
+
+    val firebaseUser: StateFlow<FirebaseUser?> = (firebaseAuth?.authStateFlow ?: flowOf(null))
+        .stateIn(viewModelScope, SharingStarted.Eagerly, firebaseAuth?.currentUser)
+
+    private val _isSigningIn = MutableStateFlow(false)
+    val isSigningIn: StateFlow<Boolean> = _isSigningIn.asStateFlow()
 
     val preferences: StateFlow<AppPreferences> = repository.preferencesFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppPreferences())
@@ -57,10 +66,11 @@ class GlassEdgeViewModel(
     val syncStatus: StateFlow<SyncStatusState> = combine(
         repository.syncStatusFlow,
         preferences,
-        pendingApprovals
-    ) { status, prefs, queue ->
+        pendingApprovals,
+        firebaseUser
+    ) { status, prefs, queue, user ->
         status.copy(
-            driveConnected = !prefs.googleAccountEmail.isNullOrBlank(),
+            driveConnected = user != null || !prefs.googleAccountEmail.isNullOrBlank(),
             obsidianConnected = !prefs.obsidianTreeUri.isNullOrBlank(),
             obsidianReadOnly = prefs.obsidianReadOnly,
             pendingApprovalCount = queue.size
@@ -211,8 +221,15 @@ class GlassEdgeViewModel(
     // Sync & Obsidian Vault
     fun triggerSyncNow() {
         viewModelScope.launch {
-            val result = repository.syncEngine.syncAll(manual = true)
-            _snackbarMessage.tryEmit(result)
+            val messages = mutableListOf<String>()
+            if (firebaseUser.value != null) {
+                repository.syncWithFirebaseCloud()
+                    .onSuccess { messages += it }
+                    .onFailure { messages += "Cloud: ${it.localizedMessage ?: "error"}" }
+            }
+            val localMsg = repository.syncEngine.syncAll(manual = true)
+            if (messages.isEmpty() || localMsg.isNotBlank()) messages += localMsg
+            _snackbarMessage.tryEmit(messages.joinToString(" • "))
         }
     }
 
@@ -244,35 +261,53 @@ class GlassEdgeViewModel(
         }
     }
 
-    // Google Sign-In
-    fun signInWithGoogle(activity: Activity, webClientId: String) {
+    // Direct Google Sign-In via Firebase Auth + Credential Manager
+    fun attemptAutoSignIn(context: Context) {
+        val helper = firebaseAuth ?: return
         viewModelScope.launch {
-            val res = repository.syncEngine.let {
-                // Delegate via AppContainer authManager cleanly
-                val app = activity.application as? com.example.GlassEdgeApplication
-                app?.container?.authManager?.signIn(activity, webClientId)
+            helper.attemptAutoSignIn(context).onSuccess { user ->
+                if (user != null) {
+                    repository.setGoogleAccount(user.email, user.displayName)
+                    repository.firestoreRepo?.upsertUserProfile(user)
+                }
             }
-            if (res == null) {
-                _snackbarMessage.tryEmit("Sign-in unavailable in this context")
-                return@launch
-            }
-            res.onSuccess { user ->
-                repository.setGoogleAccount(user.email, user.displayName)
-                repository.completeOnboarding()
-                val syncMsg = repository.syncEngine.syncWithGoogleDrive()
-                _snackbarMessage.tryEmit("Signed in as ${user.email} • $syncMsg")
-            }.onFailure { err ->
-                _snackbarMessage.tryEmit(err.localizedMessage ?: "Google Sign-In failed")
+        }
+    }
+
+    fun signInWithGoogle(context: Context) {
+        val helper = firebaseAuth
+        if (helper == null) {
+            _snackbarMessage.tryEmit("Google Sign-In is unavailable in this build.")
+            return
+        }
+        viewModelScope.launch {
+            _isSigningIn.value = true
+            try {
+                helper.onGoogleSignInClicked(context).onSuccess { user ->
+                    repository.setGoogleAccount(user.email, user.displayName)
+                    repository.firestoreRepo?.upsertUserProfile(user)
+                    repository.completeOnboarding()
+                    val syncMsg = repository.syncWithFirebaseCloud()
+                        .getOrElse { "Profile connected" }
+                    _snackbarMessage.tryEmit("Signed in as ${user.email ?: user.displayName ?: "Google User"} • $syncMsg")
+                }.onFailure { err ->
+                    if (err !is androidx.credentials.exceptions.GetCredentialCancellationException) {
+                        _snackbarMessage.tryEmit(err.localizedMessage ?: "Google Sign-In failed")
+                    }
+                }
+            } finally {
+                _isSigningIn.value = false
             }
         }
     }
 
     fun signOutGoogle(context: Context) {
         viewModelScope.launch {
+            firebaseAuth?.signOut()
             val app = context.applicationContext as? com.example.GlassEdgeApplication
             app?.container?.authManager?.signOut()
             repository.setGoogleAccount(null, null)
-            _snackbarMessage.tryEmit("Signed out of Google Drive")
+            _snackbarMessage.tryEmit("Signed out of Google")
         }
     }
 
@@ -306,11 +341,12 @@ class GlassEdgeViewModel(
 
     class Factory(
         private val repository: GlassEdgeRepository,
-        private val updateChecker: GitHubUpdateChecker
+        private val updateChecker: GitHubUpdateChecker,
+        private val firebaseAuth: FirebaseAuthHelper? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return GlassEdgeViewModel(repository, updateChecker) as T
+            return GlassEdgeViewModel(repository, updateChecker, firebaseAuth) as T
         }
     }
 }

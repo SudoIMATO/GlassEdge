@@ -11,7 +11,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -27,8 +26,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.LocalGlassPalette
@@ -36,8 +33,8 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Full-screen continuously animated aurora mesh background.
- * Reads LocalLiquidClock strictly inside Canvas draw scope -> ZERO recompositions per frame.
+ * Full-screen pure AMOLED black canvas with subtle drifting cool silver/slate/emerald light wells
+ * behind the crystal-clear Liquid Glass cards (zero purple glow!).
  */
 @Composable
 fun AmbientLiquidBackground(
@@ -49,53 +46,53 @@ fun AmbientLiquidBackground(
 
     Box(modifier = modifier.background(palette.canvas)) {
         Canvas(modifier = Modifier.matchParentSize()) {
-            val t = if (clock.isFullLiquid) clock.timeSeconds.value else 0.8f
+            val t = if (clock.isFullLiquid) clock.timeSeconds.value else 0.7f
             val w = size.width
             val h = size.height
 
-            // Soft aurora orb 1 (top-left drift)
+            // Top-left cool silver moonlight refraction orb
             val o1 = Offset(
-                x = w * (0.22f + 0.18f * sin(t * 0.42f)),
-                y = h * (0.14f + 0.08f * cos(t * 0.31f))
+                x = w * (0.20f + 0.16f * sin(t * 0.34f)),
+                y = h * (0.12f + 0.06f * cos(t * 0.25f))
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(palette.orb1.copy(alpha = 0.52f), Color.Transparent),
+                    colors = listOf(palette.orb1.copy(alpha = 0.75f), Color.Transparent),
                     center = o1,
-                    radius = w * 0.72f
+                    radius = w * 0.78f
                 ),
                 center = o1,
+                radius = w * 0.78f
+            )
+
+            // Center-right faint emerald/glass caustic pool
+            val o2 = Offset(
+                x = w * (0.85f + 0.12f * cos(t * 0.29f)),
+                y = h * (0.44f + 0.10f * sin(t * 0.22f))
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(palette.orb2.copy(alpha = 0.65f), Color.Transparent),
+                    center = o2,
+                    radius = w * 0.72f
+                ),
+                center = o2,
                 radius = w * 0.72f
             )
 
-            // Soft aurora orb 2 (mid-right drift)
-            val o2 = Offset(
-                x = w * (0.82f + 0.15f * cos(t * 0.36f)),
-                y = h * (0.48f + 0.11f * sin(t * 0.28f))
+            // Bottom subtle graphite mist orb so the floating bottom capsule refracts light cleanly
+            val o3 = Offset(
+                x = w * (0.38f + 0.18f * sin(t * 0.21f + 1.4f)),
+                y = h * (0.88f + 0.06f * cos(t * 0.26f + 0.8f))
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(palette.orb2.copy(alpha = 0.46f), Color.Transparent),
-                    center = o2,
+                    colors = listOf(palette.orb3.copy(alpha = 0.65f), Color.Transparent),
+                    center = o3,
                     radius = w * 0.68f
                 ),
-                center = o2,
-                radius = w * 0.68f
-            )
-
-            // Soft aurora orb 3 (bottom subtle emerald/caustic refraction)
-            val o3 = Offset(
-                x = w * (0.36f + 0.22f * sin(t * 0.26f + 1.6f)),
-                y = h * (0.86f + 0.07f * cos(t * 0.33f + 0.8f))
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(palette.orb3.copy(alpha = 0.34f), Color.Transparent),
-                    center = o3,
-                    radius = w * 0.62f
-                ),
                 center = o3,
-                radius = w * 0.62f
+                radius = w * 0.68f
             )
         }
         content()
@@ -103,39 +100,37 @@ fun AmbientLiquidBackground(
 }
 
 /**
- * Hero / Floating Chrome Liquid Glass card.
- * Features animated 1dp travelling specular rim sheen, inner caustic glow,
- * and damped spring press feedback with optional haptic tick.
+ * True iPhone Liquid Glass card:
+ * - Ultra-clear translucent smoked glass body (shows background light & scrolling layers cleanly)
+ * - Optical top-edge convex dome highlight
+ * - Bright crisp hairline specular rim sweeping gently with LocalLiquidClock
+ * - Water-physics press-scale squish when tapped
  */
 @Composable
 fun HeroLiquidGlassCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 22.dp,
+    cornerRadius: Dp = 24.dp,
     accentTint: Color? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     val palette = LocalGlassPalette.current
     val clock = LocalLiquidClock.current
-    val haptics = LocalHapticFeedback.current
     val shape: Shape = RoundedCornerShape(cornerRadius)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed && onClick != null) 0.972f else 1f,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
-        label = "glassPress"
+        targetValue = if (isPressed && onClick != null) 0.968f else 1f,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium),
+        label = "liquidPress"
     )
-    val tint = accentTint ?: palette.accentPrimary
+    val tint = accentTint ?: Color.White
 
     val clickMod = if (onClick != null) {
         Modifier.clickable(
             interactionSource = interactionSource,
-            indication = ripple(color = palette.specularHighlight.copy(alpha = 0.25f)),
-            onClick = {
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onClick()
-            }
+            indication = null, // global water-drop ripple handles visual feedback!
+            onClick = onClick
         )
     } else Modifier
 
@@ -149,28 +144,39 @@ fun HeroLiquidGlassCard(
             .drawBehind {
                 val r = cornerRadius.toPx()
                 val cr = CornerRadius(r, r)
-                val alphaScale = 0.68f + (clock.blurIntensity * 0.28f)
-                // Translucent layered dark glass body
+                // Crystal-clear dark smoked liquid glass fill
+                val fillTop = Color.White.copy(alpha = 0.08f + clock.blurIntensity * 0.05f)
+                val fillMid = Color(0xFF0A0C10).copy(alpha = 0.42f + clock.blurIntensity * 0.14f)
+                val fillBot = Color(0xFF060709).copy(alpha = 0.56f)
                 drawRoundRect(
                     brush = Brush.verticalGradient(
-                        colors = listOf(
-                            palette.glassElevated.copy(alpha = alphaScale),
-                            palette.glassBase.copy(alpha = alphaScale * 0.96f)
-                        )
+                        0.0f to fillTop,
+                        0.28f to fillMid,
+                        1.0f to fillBot
                     ),
                     cornerRadius = cr
                 )
-                // Soft inner top caustic highlight
-                val t = if (clock.isBalancedOrFull) clock.timeSeconds.value else 0.5f
-                val glintX = size.width * (0.25f + 0.5f * (0.5f + 0.5f * sin(t * 0.55f)))
+
+                // Optical convex lens dome glow on top edge
+                val t = if (clock.isBalancedOrFull) clock.timeSeconds.value else 0.4f
+                val domeX = size.width * (0.28f + 0.44f * (0.5f + 0.5f * sin(t * 0.45f)))
                 drawRoundRect(
                     brush = Brush.radialGradient(
                         colors = listOf(
                             tint.copy(alpha = 0.14f * clock.specularIntensity),
                             Color.Transparent
                         ),
-                        center = Offset(glintX, 0f),
-                        radius = size.width * 0.85f
+                        center = Offset(domeX, 0f),
+                        radius = size.width * 0.78f
+                    ),
+                    cornerRadius = cr
+                )
+
+                // Faint bottom internal bounce reflection
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        0.72f to Color.Transparent,
+                        1.0f to Color.White.copy(alpha = 0.055f * clock.specularIntensity)
                     ),
                     cornerRadius = cr
                 )
@@ -178,24 +184,38 @@ fun HeroLiquidGlassCard(
             .drawWithContent {
                 drawContent()
                 val r = cornerRadius.toPx()
-                val strokeWidth = 1.dp.toPx()
-                val t = if (clock.isBalancedOrFull) clock.timeSeconds.value else 0.0f
-                val shift = ((t * 0.22f) % 1f) * (size.width + size.height)
-                val specAlpha = (0.34f * clock.specularIntensity).coerceIn(0.08f, 0.55f)
-                // Living specular rim sweep
+                val strokeW = 0.9.dp.toPx()
+                val t = if (clock.isBalancedOrFull) clock.timeSeconds.value else 0f
+                val shift = ((t * 0.18f) % 1f) * (size.width + size.height)
+                val peakAlpha = (0.52f * clock.specularIntensity).coerceIn(0.14f, 0.72f)
+                // Crisp optical glass rim with gentle travelling specular glint
                 drawRoundRect(
                     brush = Brush.linearGradient(
                         colors = listOf(
-                            palette.glassBorder.copy(alpha = 0.35f),
-                            palette.specularHighlight.copy(alpha = specAlpha),
-                            palette.accentSecondary.copy(alpha = specAlpha * 0.5f),
-                            palette.glassBorder.copy(alpha = 0.22f)
+                            Color.White.copy(alpha = peakAlpha * 0.85f),
+                            Color.White.copy(alpha = 0.14f),
+                            palette.specularHighlight.copy(alpha = peakAlpha * 0.55f),
+                            Color.White.copy(alpha = 0.10f)
                         ),
-                        start = Offset(shift - size.width * 0.6f, 0f),
-                        end = Offset(shift + size.width * 0.35f, size.height)
+                        start = Offset(0f, 0f),
+                        end = Offset(size.width, size.height)
                     ),
                     cornerRadius = CornerRadius(r, r),
-                    style = Stroke(width = strokeWidth)
+                    style = Stroke(width = strokeW)
+                )
+                // Secondary travelling bright crest along edge
+                drawRoundRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = peakAlpha * 0.7f),
+                            Color.Transparent
+                        ),
+                        start = Offset(shift - size.width * 0.45f, 0f),
+                        end = Offset(shift + size.width * 0.15f, size.height)
+                    ),
+                    cornerRadius = CornerRadius(r, r),
+                    style = Stroke(width = strokeW)
                 )
             }
             .then(clickMod),
@@ -204,37 +224,31 @@ fun HeroLiquidGlassCard(
 }
 
 /**
- * Lightweight "smoked liquid glass" surface for scrolling rows, gallery tiles, and tables.
- * NO live per-row blur -> guarantees silky 60/120 Hz scrolling performance.
+ * Lightweight crystal-clear smoked row card for LazyColumn/LazyGrid.
+ * Fast zero-blur draw pass -> locked 60/120 Hz scrolling.
  */
 @Composable
 fun SmokedGlassRowCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 16.dp,
+    cornerRadius: Dp = 18.dp,
     borderAccent: Color? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val palette = LocalGlassPalette.current
-    val clock = LocalLiquidClock.current
-    val haptics = LocalHapticFeedback.current
     val shape = RoundedCornerShape(cornerRadius)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed && onClick != null) 0.982f else 1f,
-        animationSpec = spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMediumLow),
-        label = "rowPress"
+        targetValue = if (isPressed && onClick != null) 0.978f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
+        label = "rowLiquidPress"
     )
 
     val clickMod = if (onClick != null) {
         Modifier.clickable(
             interactionSource = interactionSource,
-            indication = ripple(color = palette.accentPrimary.copy(alpha = 0.22f)),
-            onClick = {
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onClick()
-            }
+            indication = null,
+            onClick = onClick
         )
     } else Modifier
 
@@ -247,32 +261,30 @@ fun SmokedGlassRowCard(
             .clip(shape)
             .drawBehind {
                 val r = cornerRadius.toPx()
+                val cr = CornerRadius(r, r)
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.085f),
+                            Color(0xFF0A0C10).copy(alpha = 0.48f)
+                        )
+                    ),
+                    cornerRadius = cr
+                )
                 drawRoundRect(
                     brush = Brush.linearGradient(
                         colors = listOf(
-                            palette.glassElevated.copy(alpha = 0.72f),
-                            palette.glassBase.copy(alpha = 0.82f)
+                            (borderAccent ?: Color.White).copy(alpha = if (borderAccent != null) 0.55f else 0.30f),
+                            (borderAccent ?: Color.White).copy(alpha = 0.08f)
                         ),
                         start = Offset.Zero,
                         end = Offset(size.width, size.height)
                     ),
-                    cornerRadius = CornerRadius(r, r)
-                )
-                drawRoundRect(
-                    color = (borderAccent ?: palette.glassBorder).copy(alpha = if (borderAccent != null) 0.42f else 0.55f),
                     topLeft = Offset(0.5f, 0.5f),
                     size = Size(size.width - 1f, size.height - 1f),
-                    cornerRadius = CornerRadius(r, r),
-                    style = Stroke(width = 0.8.dp.toPx())
+                    cornerRadius = cr,
+                    style = Stroke(width = 0.85.dp.toPx())
                 )
-                if (clock.isFullLiquid && borderAccent != null) {
-                    val t = clock.timeSeconds.value
-                    val pulse = 0.08f + 0.05f * sin(t * 1.4f)
-                    drawRoundRect(
-                        color = borderAccent.copy(alpha = pulse),
-                        cornerRadius = CornerRadius(r, r)
-                    )
-                }
             }
             .then(clickMod),
         content = content
@@ -280,17 +292,16 @@ fun SmokedGlassRowCard(
 }
 
 /**
- * Floating chrome capsule used for bottom nav capsule, top header pills, and segmented bars.
- * Responds dynamically to scrollOffsetRatio for fluid scroll-linked refraction.
+ * Floating iPhone Liquid Glass chrome capsule for bottom navigation bar & floating headers.
+ * Crystal-clear transparency with bright top glass lip & soft internal refraction.
  */
 @Composable
 fun FloatingGlassCapsule(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 30.dp,
-    scrollRefraction: Float = 0f, // 0..1 based on scroll depth
+    cornerRadius: Dp = 32.dp,
+    scrollRefraction: Float = 0f,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val palette = LocalGlassPalette.current
     val clock = LocalLiquidClock.current
     val shape = RoundedCornerShape(cornerRadius)
 
@@ -300,27 +311,28 @@ fun FloatingGlassCapsule(
             .drawBehind {
                 val r = cornerRadius.toPx()
                 val cr = CornerRadius(r, r)
-                val densityAlpha = (0.78f + scrollRefraction * 0.16f).coerceIn(0.65f, 0.96f)
+                val baseAlpha = (0.48f + scrollRefraction * 0.16f).coerceIn(0.42f, 0.72f)
+                // Multi-stop optical capsule glass fill
                 drawRoundRect(
                     brush = Brush.verticalGradient(
-                        colors = listOf(
-                            palette.glassElevated.copy(alpha = densityAlpha),
-                            palette.glassBase.copy(alpha = (densityAlpha + 0.05f).coerceAtMost(0.98f))
-                        )
+                        0.0f to Color.White.copy(alpha = 0.16f),
+                        0.26f to Color(0xFF0E1117).copy(alpha = baseAlpha),
+                        1.0f to Color(0xFF050608).copy(alpha = baseAlpha + 0.16f)
                     ),
                     cornerRadius = cr
                 )
+                // Subtle specular top lip
                 val t = if (clock.isBalancedOrFull) clock.timeSeconds.value else 0f
-                val sweepX = size.width * (0.15f + 0.7f * (0.5f + 0.5f * sin(t * 0.45f)))
+                val glintX = size.width * (0.20f + 0.60f * (0.5f + 0.5f * sin(t * 0.35f)))
                 drawRoundRect(
                     brush = Brush.linearGradient(
                         colors = listOf(
-                            palette.glassBorder.copy(alpha = 0.45f),
-                            palette.specularHighlight.copy(alpha = (0.28f + scrollRefraction * 0.18f) * clock.specularIntensity),
-                            palette.glassBorder.copy(alpha = 0.35f)
+                            Color.White.copy(alpha = 0.50f),
+                            Color.White.copy(alpha = 0.14f),
+                            Color.White.copy(alpha = 0.38f * clock.specularIntensity)
                         ),
-                        start = Offset(sweepX - 180f, 0f),
-                        end = Offset(sweepX + 180f, size.height)
+                        start = Offset(glintX - 180f, 0f),
+                        end = Offset(glintX + 180f, size.height)
                     ),
                     cornerRadius = cr,
                     style = Stroke(width = 1.dp.toPx())

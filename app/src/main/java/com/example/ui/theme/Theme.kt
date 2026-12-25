@@ -2,22 +2,22 @@ package com.example.ui.theme
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.core.model.GlassThemeId
 
 val GlassEdgeShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(26.dp),
+    extraLarge = RoundedCornerShape(32.dp)
 )
 
 @Composable
@@ -26,7 +26,7 @@ fun GlassEdgeTheme(
     content: @Composable () -> Unit
 ) {
     val target = GlassPalettes.forId(themeId)
-    val spec = tween<Color>(durationMillis = 480)
+    val spec = tween<Color>(durationMillis = 420)
 
     val canvas by animateColorAsState(target.canvas, spec, label = "canvas")
     val glassBase by animateColorAsState(target.glassBase, spec, label = "glassBase")
@@ -48,17 +48,20 @@ fun GlassEdgeTheme(
         orb3 = orb3
     )
 
+    val isBrightAccent = animatedPalette.id == GlassThemeId.OBSIDIAN_AMOLED ||
+        animatedPalette.id == GlassThemeId.GRAPHITE_SMOKED
+
     val m3Scheme = darkColorScheme(
         primary = animatedPalette.accentPrimary,
-        onPrimary = Color.White,
+        onPrimary = if (isBrightAccent) Color(0xFF0A0C10) else Color.White,
         secondary = animatedPalette.accentSecondary,
-        onSecondary = Color.Black,
+        onSecondary = Color(0xFF0A0C10),
         tertiary = SemanticColors.Win,
         background = animatedPalette.canvas,
         onBackground = animatedPalette.textPrimary,
-        surface = animatedPalette.glassBase,
+        surface = Color(0xFF0E1014),
         onSurface = animatedPalette.textPrimary,
-        surfaceVariant = animatedPalette.glassElevated,
+        surfaceVariant = Color(0xFF171A20),
         onSurfaceVariant = animatedPalette.textSecondary,
         outline = animatedPalette.glassBorder,
         error = SemanticColors.Loss,

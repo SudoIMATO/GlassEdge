@@ -96,7 +96,7 @@ fun OnboardingScreen(
                     Icon(Icons.Rounded.CloudSync, contentDescription = null, tint = SemanticColors.ConfColor, modifier = Modifier.size(28.dp))
                     Column(Modifier.weight(1f)) {
                         Text("Sign in with Google", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
-                        Text("Restore or sync GlassEdge/ via Drive API", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
+                        Text("Direct cloud backup for trades, strategies & reviews", style = MaterialTheme.typography.bodySmall, color = palette.textSecondary)
                     }
                     Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = palette.textSecondary)
                 }
@@ -104,7 +104,10 @@ fun OnboardingScreen(
 
             Button(
                 onClick = onStartDemo,
-                colors = ButtonDefaults.buttonColors(containerColor = palette.accentPrimary),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.accentPrimary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ),
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier
                     .fillMaxWidth()

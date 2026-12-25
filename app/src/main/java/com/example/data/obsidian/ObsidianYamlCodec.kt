@@ -170,10 +170,28 @@ object ObsidianYamlCodec {
             entryTime = entryTime,
             exitTime = exitTime,
             timezone = s["timezone"] ?: "New York (UTC-5)",
-            mae = s["mae"]?.toDoubleOrNull(),
-            mfe = s["mfe"]?.toDoubleOrNull(),
-            maeR = s["mae_r"]?.toDoubleOrNull(),
-            mfeR = s["mfe_r"]?.toDoubleOrNull(),
+            mae = s["mae"]?.toDoubleOrNull()?.let { kotlin.math.abs(it) },
+            mfe = s["mfe"]?.toDoubleOrNull()?.let { kotlin.math.abs(it) },
+            maeR = s["mae_r"]?.toDoubleOrNull()?.let { kotlin.math.abs(it) }
+                ?: run {
+                    val raw = s["mae"]?.toDoubleOrNull()?.let { kotlin.math.abs(it) }
+                    val sl = s["stop_loss"]?.toDoubleOrNull()
+                    val ep = s["entry_price"]?.toDoubleOrNull()
+                    if (raw != null && sl != null) {
+                        val dist = if (stopUnit == StopLossUnit.PRICE && ep != null) kotlin.math.abs(ep - sl) else kotlin.math.abs(sl)
+                        if (dist > 1e-9) raw / dist else null
+                    } else null
+                },
+            mfeR = s["mfe_r"]?.toDoubleOrNull()?.let { kotlin.math.abs(it) }
+                ?: run {
+                    val raw = s["mfe"]?.toDoubleOrNull()?.let { kotlin.math.abs(it) }
+                    val sl = s["stop_loss"]?.toDoubleOrNull()
+                    val ep = s["entry_price"]?.toDoubleOrNull()
+                    if (raw != null && sl != null) {
+                        val dist = if (stopUnit == StopLossUnit.PRICE && ep != null) kotlin.math.abs(ep - sl) else kotlin.math.abs(sl)
+                        if (dist > 1e-9) raw / dist else null
+                    } else null
+                },
             tradeNumber = s["trade_number"]?.toIntOrNull() ?: 1,
             movedToBe = parseNullableBool(s["moved_to_be"]) ?: false,
             beImpact = BeImpact.fromString(s["be_impact"]),
@@ -235,10 +253,14 @@ object ObsidianYamlCodec {
         sb.appendLine("entry_time: '$entryTime'") // MUST quote on write!
         sb.appendLine("exit_time: '$exitTime'")   // MUST quote on write!
         sb.appendLine("timezone: ${quoteIfNeeded(trade.timezone)}")
-        sb.appendLine("mae: ${trade.mae?.toString() ?: ""}")
-        sb.appendLine("mfe: ${trade.mfe?.toString() ?: ""}")
-        sb.appendLine("mae_r: ${trade.maeR?.toString() ?: ""}")
-        sb.appendLine("mfe_r: ${trade.mfeR?.toString() ?: ""}")
+        val effMae = trade.mae?.let { kotlin.math.abs(it) }
+        val effMfe = trade.mfe?.let { kotlin.math.abs(it) }
+        val effMaeR = TradeCalculator.effectiveMaeR(trade, settings)
+        val effMfeR = TradeCalculator.effectiveMfeR(trade, settings)
+        sb.appendLine("mae: ${effMae?.let { formatNumber(it) } ?: ""}")
+        sb.appendLine("mfe: ${effMfe?.let { formatNumber(it) } ?: ""}")
+        sb.appendLine("mae_r: ${effMaeR?.let { formatNumber(it) } ?: ""}")
+        sb.appendLine("mfe_r: ${effMfeR?.let { formatNumber(it) } ?: ""}")
         sb.appendLine("trade_number: ${trade.tradeNumber}")
         sb.appendLine("moved_to_be: ${trade.movedToBe}")
         sb.appendLine("be_impact: ${trade.beImpact.label}")

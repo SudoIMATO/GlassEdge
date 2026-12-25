@@ -173,10 +173,83 @@ object TradeCalculator {
     fun formatPct(value: Double?): String =
         if (value == null || !value.isFinite()) "—" else String.format(Locale.US, "%.1f%%", value)
 
+    fun stopLossDistance(trade: TradeRecord, settings: TradingSettings): Double? {
+        val sl = trade.stopLoss ?: return null
+        val absSl = abs(sl)
+        if (absSl <= 1e-9) return null
+        return when (trade.stopLossUnit) {
+            com.example.core.model.StopLossUnit.PRICE -> {
+                val entry = trade.entryPrice ?: return null
+                abs(entry - sl).takeIf { it > 1e-9 }
+            }
+            com.example.core.model.StopLossUnit.POINTS -> absSl
+        }
+    }
+
+    /**
+     * Returns normalized non-negative MAE in R-multiples (MAER).
+     * Uses explicit trade.maeR (abs) when provided, otherwise derives from raw mae / SL distance or risk $.
+     */
+    fun effectiveMaeR(trade: TradeRecord, settings: TradingSettings): Double? {
+        trade.maeR?.takeIf { it.isFinite() }?.let { return abs(it) }
+        val rawMae = trade.mae?.takeIf { it.isFinite() }?.let { abs(it) } ?: return null
+        val slDist = stopLossDistance(trade, settings)
+        if (slDist != null && slDist > 1e-9) return rawMae / slDist
+        val risk = settings.riskPerTradeUsd.takeIf { it > 1e-9 } ?: return null
+        return rawMae / risk
+    }
+
+    /**
+     * Returns normalized non-negative MFE in R-multiples (MFER).
+     * Uses explicit trade.mfeR (abs) when provided, otherwise derives from raw mfe / SL distance or risk $.
+     */
+    fun effectiveMfeR(trade: TradeRecord, settings: TradingSettings): Double? {
+        trade.mfeR?.takeIf { it.isFinite() }?.let { return abs(it) }
+        val rawMfe = trade.mfe?.takeIf { it.isFinite() }?.let { abs(it) } ?: return null
+        val slDist = stopLossDistance(trade, settings)
+        if (slDist != null && slDist > 1e-9) return rawMfe / slDist
+        val risk = settings.riskPerTradeUsd.takeIf { it > 1e-9 } ?: return null
+        return rawMfe / risk
+    }
+
+    fun computeExcursionR(
+        rawExcursion: Double?,
+        entryPrice: Double?,
+        stopLoss: Double?,
+        stopLossUnit: com.example.core.model.StopLossUnit,
+        riskPerTradeUsd: Double
+    ): Double? {
+        val raw = rawExcursion?.takeIf { it.isFinite() }?.let { abs(it) } ?: return null
+        val slDist = when {
+            stopLoss == null || abs(stopLoss) <= 1e-9 -> null
+            stopLossUnit == com.example.core.model.StopLossUnit.PRICE && entryPrice != null ->
+                abs(entryPrice - stopLoss).takeIf { it > 1e-9 }
+            stopLossUnit == com.example.core.model.StopLossUnit.POINTS -> abs(stopLoss)
+            else -> null
+        }
+        if (slDist != null) return (raw / slDist)
+        return if (riskPerTradeUsd > 1e-9) raw / riskPerTradeUsd else null
+    }
+
     fun formatR(value: Double?, showSign: Boolean = true): String {
         if (value == null || !value.isFinite()) return "—"
-        val sign = if (showSign && value > 0.005) "+" else ""
-        return String.format(Locale.US, "%s%.2fR", sign, value)
+        val clean = if (abs(value) < 0.005) 0.0 else value
+        val sign = if (showSign && clean > 0.0) "+" else ""
+        return String.format(Locale.US, "%s%.2fR", sign, clean)
+    }
+
+    fun formatMaeR(value: Double?): String {
+        if (value == null || !value.isFinite()) return "—"
+        val mag = abs(value)
+        if (mag < 0.005) return "0.00R"
+        return String.format(Locale.US, "-%.2fR", mag)
+    }
+
+    fun formatMfeR(value: Double?): String {
+        if (value == null || !value.isFinite()) return "—"
+        val mag = abs(value)
+        if (mag < 0.005) return "0.00R"
+        return String.format(Locale.US, "+%.2fR", mag)
     }
 
     fun formatPf(value: Double?): String =

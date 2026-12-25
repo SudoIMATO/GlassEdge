@@ -61,8 +61,10 @@ fun QuickLogSheet(
     var stopLossUnit by remember { mutableStateOf(initialTrade?.stopLossUnit ?: StopLossUnit.POINTS) }
     var target by remember { mutableStateOf(initialTrade?.target?.toString() ?: "") }
     var sizeQty by remember { mutableStateOf(initialTrade?.sizeQty?.toString() ?: "1") }
-    var maeR by remember { mutableStateOf(initialTrade?.maeR?.toString() ?: "") }
-    var mfeR by remember { mutableStateOf(initialTrade?.mfeR?.toString() ?: "") }
+    var mae by remember { mutableStateOf(initialTrade?.mae?.let { kotlin.math.abs(it).toString() } ?: "") }
+    var mfe by remember { mutableStateOf(initialTrade?.mfe?.let { kotlin.math.abs(it).toString() } ?: "") }
+    var maeR by remember { mutableStateOf(initialTrade?.let { com.example.core.math.TradeCalculator.effectiveMaeR(it, settings) }?.let { String.format(java.util.Locale.US, "%.2f", it) } ?: "") }
+    var mfeR by remember { mutableStateOf(initialTrade?.let { com.example.core.math.TradeCalculator.effectiveMfeR(it, settings) }?.let { String.format(java.util.Locale.US, "%.2f", it) } ?: "") }
     var tradeNumber by remember { mutableStateOf((initialTrade?.tradeNumber ?: 1).toString()) }
     var followedPlan by remember { mutableStateOf(initialTrade?.followedPlan ?: true) }
     var grade by remember { mutableStateOf(initialTrade?.grade ?: ExecutionGrade.A) }
@@ -97,16 +99,16 @@ fun QuickLogSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = palette.glassElevated,
-        scrimColor = palette.canvas.copy(alpha = 0.7f),
+        containerColor = androidx.compose.ui.graphics.Color(0xE80C0F14),
+        scrimColor = palette.canvas.copy(alpha = 0.65f),
         modifier = Modifier.testTag("quick_log_sheet")
     ) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 760.dp)
+                .fillMaxHeight(0.92f)
                 .padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(bottom = 28.dp),
+            contentPadding = PaddingValues(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item(key = "title") {
@@ -192,9 +194,42 @@ fun QuickLogSheet(
                             GlassField(sizeQty, { sizeQty = it }, "Qty", Modifier.weight(0.7f), numeric = true)
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            GlassField(maeR, { maeR = it }, "MAE (R)", Modifier.weight(1f), numeric = true)
-                            GlassField(mfeR, { mfeR = it }, "MFE (R)", Modifier.weight(1f), numeric = true)
+                            GlassField(mae, { rawVal ->
+                                mae = rawVal
+                                val derived = com.example.core.math.TradeCalculator.computeExcursionR(
+                                    rawExcursion = rawVal.toDoubleOrNull(),
+                                    entryPrice = entryPrice.toDoubleOrNull(),
+                                    stopLoss = stopLoss.toDoubleOrNull(),
+                                    stopLossUnit = stopLossUnit,
+                                    riskPerTradeUsd = settings.riskPerTradeUsd
+                                )
+                                if (derived != null) {
+                                    maeR = String.format(java.util.Locale.US, "%.2f", derived)
+                                }
+                            }, "MAE (${stopLossUnit.label})", Modifier.weight(1f), numeric = true)
+                            GlassField(mfe, { rawVal ->
+                                mfe = rawVal
+                                val derived = com.example.core.math.TradeCalculator.computeExcursionR(
+                                    rawExcursion = rawVal.toDoubleOrNull(),
+                                    entryPrice = entryPrice.toDoubleOrNull(),
+                                    stopLoss = stopLoss.toDoubleOrNull(),
+                                    stopLossUnit = stopLossUnit,
+                                    riskPerTradeUsd = settings.riskPerTradeUsd
+                                )
+                                if (derived != null) {
+                                    mfeR = String.format(java.util.Locale.US, "%.2f", derived)
+                                }
+                            }, "MFE (${stopLossUnit.label})", Modifier.weight(1f), numeric = true)
                         }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            GlassField(maeR, { maeR = it }, "MAER (R)", Modifier.weight(1f), numeric = true)
+                            GlassField(mfeR, { mfeR = it }, "MFER (R)", Modifier.weight(1f), numeric = true)
+                        }
+                        Text(
+                            text = "Enter MAE/MFE to auto-compute MAER & MFER from SL (or enter R-multiples directly).",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            color = palette.textMuted
+                        )
                     }
                 }
             }
@@ -291,7 +326,7 @@ fun QuickLogSheet(
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text("Execution Notes (Markdown)") },
+                    label = { Text("Execution Notes") },
                     minLines = 3,
                     maxLines = 8,
                     shape = RoundedCornerShape(16.dp),
@@ -324,8 +359,24 @@ fun QuickLogSheet(
                         target = target.toDoubleOrNull(),
                         sizeQty = sizeQty.toDoubleOrNull() ?: 1.0,
                         realizedRr = pnlVal / risk,
-                        maeR = maeR.toDoubleOrNull(),
-                        mfeR = mfeR.toDoubleOrNull(),
+                        mae = mae.toDoubleOrNull()?.let { kotlin.math.abs(it) },
+                        mfe = mfe.toDoubleOrNull()?.let { kotlin.math.abs(it) },
+                        maeR = maeR.toDoubleOrNull()?.let { kotlin.math.abs(it) }
+                            ?: com.example.core.math.TradeCalculator.computeExcursionR(
+                                rawExcursion = mae.toDoubleOrNull(),
+                                entryPrice = entryPrice.toDoubleOrNull(),
+                                stopLoss = stopLoss.toDoubleOrNull(),
+                                stopLossUnit = stopLossUnit,
+                                riskPerTradeUsd = settings.riskPerTradeUsd
+                            ),
+                        mfeR = mfeR.toDoubleOrNull()?.let { kotlin.math.abs(it) }
+                            ?: com.example.core.math.TradeCalculator.computeExcursionR(
+                                rawExcursion = mfe.toDoubleOrNull(),
+                                entryPrice = entryPrice.toDoubleOrNull(),
+                                stopLoss = stopLoss.toDoubleOrNull(),
+                                stopLossUnit = stopLossUnit,
+                                riskPerTradeUsd = settings.riskPerTradeUsd
+                            ),
                         tradeNumber = tradeNumber.toIntOrNull()?.coerceAtLeast(1) ?: 1,
                         followedPlan = followedPlan,
                         grade = grade,
@@ -357,7 +408,10 @@ fun QuickLogSheet(
                     }
                     Button(
                         onClick = { onSave(buildRecord(isDraft = false), true) },
-                        colors = ButtonDefaults.buttonColors(containerColor = palette.accentPrimary),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = palette.accentPrimary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
                         modifier = Modifier.weight(1f).height(50.dp).testTag("save_trade_button"),
                         shape = RoundedCornerShape(16.dp)
                     ) {
@@ -371,7 +425,7 @@ fun QuickLogSheet(
     customTagDialogFor?.let { cat ->
         AlertDialog(
             onDismissRequest = { customTagDialogFor = null },
-            containerColor = palette.glassElevated,
+            containerColor = androidx.compose.ui.graphics.Color(0xEE0D1015),
             title = { Text("Add Custom $cat Tag", color = palette.textPrimary) },
             text = {
                 OutlinedTextField(

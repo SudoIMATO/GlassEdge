@@ -6,6 +6,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,9 +25,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -49,18 +49,17 @@ fun GlassEdgeLogo(
     modifier: Modifier = Modifier
 ) {
     val clock = LocalLiquidClock.current
-    val palette = LocalGlassPalette.current
     Box(
         modifier = modifier
             .size(size)
             .drawBehind {
                 val t = if (clock.isBalancedOrFull) clock.timeSeconds.value else 0f
-                val pulse = 0.28f + 0.14f * sin(t * 1.4f)
+                val pulse = 0.20f + 0.10f * sin(t * 1.4f)
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            palette.accentPrimary.copy(alpha = pulse),
-                            SemanticColors.Win.copy(alpha = pulse * 0.45f),
+                            Color.White.copy(alpha = pulse),
+                            SemanticColors.Win.copy(alpha = pulse * 0.35f),
                             Color.Transparent
                         )
                     ),
@@ -108,17 +107,17 @@ fun GradeBadge(
     val label = grade?.label ?: "—"
     val isAPlus = grade == ExecutionGrade.A_PLUS
     val bgColor = when (grade) {
-        ExecutionGrade.A_PLUS -> SemanticColors.GradeAPlusStart.copy(alpha = 0.24f)
-        ExecutionGrade.A -> SemanticColors.Win.copy(alpha = 0.22f)
-        ExecutionGrade.B -> palette.accentSecondary.copy(alpha = 0.20f)
-        ExecutionGrade.C -> SemanticColors.Warning.copy(alpha = 0.22f)
-        ExecutionGrade.F -> SemanticColors.Loss.copy(alpha = 0.22f)
-        null -> SemanticColors.BreakEven.copy(alpha = 0.20f)
+        ExecutionGrade.A_PLUS -> Color.White.copy(alpha = 0.18f)
+        ExecutionGrade.A -> SemanticColors.Win.copy(alpha = 0.18f)
+        ExecutionGrade.B -> Color.White.copy(alpha = 0.12f)
+        ExecutionGrade.C -> SemanticColors.Warning.copy(alpha = 0.18f)
+        ExecutionGrade.F -> SemanticColors.Loss.copy(alpha = 0.18f)
+        null -> Color.White.copy(alpha = 0.08f)
     }
     val textColor = when (grade) {
         ExecutionGrade.A_PLUS -> SemanticColors.GradeAPlusEnd
         ExecutionGrade.A -> SemanticColors.Win
-        ExecutionGrade.B -> palette.accentTertiary
+        ExecutionGrade.B -> palette.textPrimary
         ExecutionGrade.C -> SemanticColors.Warning
         ExecutionGrade.F -> SemanticColors.Loss
         null -> palette.textMuted
@@ -134,9 +133,9 @@ fun GradeBadge(
                     drawRoundRect(
                         brush = Brush.linearGradient(
                             colors = listOf(
-                                SemanticColors.GradeAPlusStart.copy(alpha = 0.34f),
-                                SemanticColors.GradeAPlusEnd.copy(alpha = 0.42f),
-                                SemanticColors.GradeAPlusStart.copy(alpha = 0.24f)
+                                Color.White.copy(alpha = 0.18f),
+                                SemanticColors.GradeAPlusEnd.copy(alpha = 0.34f),
+                                Color.White.copy(alpha = 0.14f)
                             ),
                             start = Offset(shift, 0f),
                             end = Offset(shift + size.width * 0.9f, size.height)
@@ -147,7 +146,7 @@ fun GradeBadge(
                 }
             }
             .border(
-                width = 0.8.dp,
+                width = 0.75.dp,
                 color = textColor.copy(alpha = if (isAPlus) 0.65f else 0.35f),
                 shape = RoundedCornerShape(8.dp)
             )
@@ -180,9 +179,9 @@ fun CategoryBadge(
     }
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(color.copy(alpha = 0.16f))
-            .border(0.75.dp, color.copy(alpha = 0.42f), RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(9.dp))
+            .background(color.copy(alpha = 0.12f))
+            .border(0.75.dp, color.copy(alpha = 0.34f), RoundedCornerShape(9.dp))
             .padding(horizontal = 7.dp, vertical = 3.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -211,23 +210,34 @@ fun LiquidChip(
     leadingIcon: ImageVector? = null
 ) {
     val palette = LocalGlassPalette.current
-    val haptics = LocalHapticFeedback.current
-    val active = accentColor ?: palette.accentPrimary
-    val bg = if (selected) active.copy(alpha = 0.24f) else palette.glassBase.copy(alpha = 0.65f)
-    val border = if (selected) active.copy(alpha = 0.72f) else palette.glassBorder.copy(alpha = 0.42f)
-    val textColor = if (selected) palette.textPrimary else palette.textSecondary
+    val active = accentColor ?: Color.White
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.94f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
+        label = "chipScale"
+    )
+    val bg = if (selected) active.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.06f)
+    val border = if (selected) active.copy(alpha = 0.62f) else Color.White.copy(alpha = 0.16f)
+    val textColor = if (selected) Color.White else palette.textSecondary
 
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .clip(RoundedCornerShape(14.dp))
-            .background(bg)
-            .border(1.dp, border, RoundedCornerShape(14.dp))
-            .clickable {
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onClick()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
             }
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .clip(RoundedCornerShape(16.dp))
+            .background(bg)
+            .border(0.9.dp, border, RoundedCornerShape(16.dp))
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null, // global water-drop ripple handles feedback!
+                onClick = onClick
+            )
+            .padding(horizontal = 13.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -254,7 +264,7 @@ fun LiquidChip(
 
 @Composable
 fun LiquidProgressRing(
-    progress: Float, // 0..1
+    progress: Float,
     centerTitle: String,
     centerSubtitle: String,
     ringSize: Dp = 84.dp,
@@ -271,15 +281,15 @@ fun LiquidProgressRing(
 
     Box(modifier = modifier.size(ringSize), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val stroke = 7.dp.toPx()
+            val stroke = 6.5.dp.toPx()
             val inset = stroke / 2f + 2f
             val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
             val topLeft = Offset(inset, inset)
             val t = if (clock.isFullLiquid) clock.timeSeconds.value else 0f
 
-            // Track ring
+            // Crystal track ring
             drawArc(
-                color = palette.glassBorder.copy(alpha = 0.25f),
+                color = Color.White.copy(alpha = 0.14f),
                 startAngle = 0f,
                 sweepAngle = 360f,
                 useCenter = false,
@@ -288,16 +298,16 @@ fun LiquidProgressRing(
                 style = Stroke(width = stroke, cap = StrokeCap.Round)
             )
 
-            // Liquid progress fill shimmer inside circle
+            // Liquid wave shimmer inside ring
             if (animProgress > 0.01f) {
                 val fillRadius = (size.minDimension / 2f) - stroke - 3f
                 val waterY = center.y + fillRadius - (fillRadius * 2f * animProgress)
                 val wavePath = Path().apply {
                     moveTo(0f, size.height)
-                    val steps = 20
+                    val steps = 24
                     for (i in 0..steps) {
                         val x = (i.toFloat() / steps) * size.width
-                        val wave = sin((x / size.width) * 2f * PI + t * 2.2f).toFloat() * 3.5f
+                        val wave = sin((x / size.width) * 2f * PI + t * 2.2f).toFloat() * 3.2f
                         lineTo(x, waterY + wave)
                     }
                     lineTo(size.width, size.height)
@@ -313,7 +323,7 @@ fun LiquidProgressRing(
                     brush = Brush.verticalGradient(
                         colors = listOf(
                             accentColor.copy(alpha = 0.28f),
-                            accentColor.copy(alpha = 0.10f)
+                            accentColor.copy(alpha = 0.08f)
                         ),
                         startY = waterY,
                         endY = size.height
@@ -322,14 +332,10 @@ fun LiquidProgressRing(
                 drawContext.canvas.restore()
             }
 
-            // Active progress arc
+            // Crisp optical arc
             drawArc(
                 brush = Brush.sweepGradient(
-                    colors = listOf(
-                        accentColor,
-                        palette.accentSecondary,
-                        accentColor
-                    )
+                    colors = listOf(accentColor, Color.White.copy(alpha = 0.9f), accentColor)
                 ),
                 startAngle = -90f,
                 sweepAngle = 360f * animProgress,
@@ -402,24 +408,24 @@ fun AnimatedEmptyState(
                     val phase = ((t * 0.35f + ring * 0.33f) % 1f)
                     val r = size.minDimension * (0.28f + phase * 0.24f)
                     drawCircle(
-                        color = palette.accentPrimary.copy(alpha = (1f - phase) * 0.35f),
+                        color = Color.White.copy(alpha = (1f - phase) * 0.28f),
                         radius = r,
-                        style = Stroke(width = 1.2.dp.toPx())
+                        style = Stroke(width = 1.dp.toPx())
                     )
                 }
             }
             Box(
                 modifier = Modifier
-                    .size(52.dp)
+                    .size(54.dp)
                     .clip(CircleShape)
-                    .background(palette.glassElevated)
-                    .border(1.dp, palette.glassBorder, CircleShape),
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .border(0.9.dp, Color.White.copy(alpha = 0.24f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = palette.accentSecondary,
+                    tint = Color.White.copy(alpha = 0.9f),
                     modifier = Modifier.size(26.dp)
                 )
             }
@@ -442,7 +448,7 @@ fun AnimatedEmptyState(
                 label = actionLabel,
                 selected = true,
                 onClick = onAction,
-                accentColor = palette.accentPrimary
+                accentColor = Color.White
             )
         }
     }

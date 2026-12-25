@@ -35,6 +35,7 @@ import com.example.ui.components.CategoryBadge
 import com.example.ui.components.GradeBadge
 import com.example.ui.components.LiquidChip
 import com.example.ui.components.MfeMaeBar
+import com.example.ui.components.RichMarkdownView
 import com.example.ui.glass.HeroLiquidGlassCard
 import com.example.ui.theme.LocalGlassPalette
 import com.example.ui.theme.SemanticColors
@@ -75,6 +76,7 @@ fun TradeDetailScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
+            .statusBarsPadding()
             .testTag("trade_detail_screen"),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -212,7 +214,12 @@ fun TradeDetailScreen(
                         DetailMiniStat("Moved BE", if (trade.movedToBe) trade.beImpact.label else "No")
                         DetailMiniStat("Size", trade.sizeQty?.toString() ?: "—")
                     }
-                    MfeMaeBar(maeR = trade.maeR, mfeR = trade.mfeR)
+                    MfeMaeBar(
+                        maeR = TradeCalculator.effectiveMaeR(trade, settings),
+                        mfeR = TradeCalculator.effectiveMfeR(trade, settings),
+                        maeRaw = trade.mae,
+                        mfeRaw = trade.mfe
+                    )
                 }
             }
         }
@@ -251,12 +258,12 @@ fun TradeDetailScreen(
             }
         }
 
-        // Execution Notes Markdown Editor
+        // Execution Notes
         item(key = "notes") {
             HeroLiquidGlassCard(cornerRadius = 18.dp) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("EXECUTION NOTES (MARKDOWN)", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
+                        Text("EXECUTION NOTES", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
                         TextButton(onClick = {
                             if (editingNotes) {
                                 onSaveNotes(trade.copy(notesMarkdown = notesDraft))
@@ -281,10 +288,11 @@ fun TradeDetailScreen(
                             )
                         )
                     } else {
-                        Text(
-                            text = trade.notesMarkdown.ifBlank { "No execution notes logged yet." },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (trade.notesMarkdown.isBlank()) palette.textMuted else palette.textPrimary
+                        RichMarkdownView(
+                            markdown = trade.notesMarkdown,
+                            chartFileProvider = chartFileProvider,
+                            onImageClick = { fullScreenImage = it },
+                            emptyText = "No execution notes logged yet."
                         )
                     }
                 }
@@ -345,7 +353,7 @@ fun TradeDetailScreen(
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            containerColor = palette.glassElevated,
+            containerColor = Color(0xEE0D1015),
             title = { Text("Delete Trade?", color = palette.textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

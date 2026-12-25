@@ -2,6 +2,8 @@ package com.example
 
 import android.content.Context
 import com.example.data.GlassEdgeRepository
+import com.example.data.cloud.FirebaseAuthHelper
+import com.example.data.cloud.FirestoreJournalRepository
 import com.example.data.cloud.GoogleAuthManager
 import com.example.data.cloud.GoogleDriveClient
 import com.example.data.local.ChartStorageManager
@@ -17,6 +19,8 @@ class AppContainer(context: Context) {
     val chartStorage = ChartStorageManager(context)
     val obsidianManager = ObsidianVaultManager(context)
     val authManager = GoogleAuthManager(context)
+    val firebaseAuth = FirebaseAuthHelper(context.applicationContext)
+    val firestoreRepo = FirestoreJournalRepository(context.applicationContext)
     val driveClient = GoogleDriveClient()
     val updateChecker = GitHubUpdateChecker()
     val syncEngine = SyncEngine(
@@ -32,6 +36,7 @@ class AppContainer(context: Context) {
         prefsRepo = preferences,
         chartStorage = chartStorage,
         obsidianManager = obsidianManager,
-        syncEngine = syncEngine
+        syncEngine = syncEngine,
+        firestoreRepo = firestoreRepo
     )
 }

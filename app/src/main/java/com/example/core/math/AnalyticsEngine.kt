@@ -253,14 +253,15 @@ object AnalyticsEngine {
             else -> 0.0
         }.coerceAtLeast(0.0)
 
-        // Simulated RR What-If
-        val mfeTrades = sorted.filter { it.mfeR != null }
+        // Simulated RR What-If using effective (derived + normalized) MFE-R
+        val mfeTrades = sorted.mapNotNull { t ->
+            TradeCalculator.effectiveMfeR(t, settings)?.let { t to it }
+        }
         val rrTargets = listOf(1.0, 1.25, 1.5, 2.0)
         val simRows = rrTargets.map { target ->
             var w = 0; var l = 0; var netR = 0.0; var movedBe = 0
-            mfeTrades.forEach { t ->
+            mfeTrades.forEach { (t, mfe) ->
                 if (t.movedToBe) movedBe++
-                val mfe = t.mfeR ?: 0.0
                 if (mfe >= target) {
                     w++
                     netR += target
@@ -284,9 +285,13 @@ object AnalyticsEngine {
             )
         }
 
-        val winMaeRs = sorted.filter { TradeCalculator.computeResult(it, settings) == TradeResult.WIN }.mapNotNull { it.maeR }
-        val lossBeMfeRs = sorted.filter { TradeCalculator.computeResult(it, settings) != TradeResult.WIN }.mapNotNull { it.mfeR }
-        val reached075 = sorted.count { (it.mfeR ?: 0.0) >= 0.75 }
+        val winMaeRs = sorted
+            .filter { TradeCalculator.computeResult(it, settings) == TradeResult.WIN }
+            .mapNotNull { TradeCalculator.effectiveMaeR(it, settings) }
+        val lossBeMfeRs = sorted
+            .filter { TradeCalculator.computeResult(it, settings) != TradeResult.WIN }
+            .mapNotNull { TradeCalculator.effectiveMfeR(it, settings) }
+        val reached075 = mfeTrades.count { (_, mfe) -> mfe >= 0.75 }
 
         // BE audit
         val beTrades = sorted.filter { it.movedToBe }
@@ -335,7 +340,9 @@ object AnalyticsEngine {
         // Data Hygiene Audit
         val hygiene = sorted.mapNotNull { t ->
             val issues = mutableListOf<String>()
-            if (t.mfeR == null || t.maeR == null) issues.add("Missing mfe_r/mae_r")
+            if (TradeCalculator.effectiveMfeR(t, settings) == null || TradeCalculator.effectiveMaeR(t, settings) == null) {
+                issues.add("Missing MAER/MFER")
+            }
             if (t.grade == null) issues.add("Missing grade")
             if (t.positiveEmotions.isEmpty() && t.negativeEmotions.isEmpty()) issues.add("Missing emotions")
             if (t.notesMarkdown.isBlank()) issues.add("Empty notes")

@@ -36,8 +36,9 @@ fun SyncCenterScreen(
     onPickObsidianVault: () -> Unit,
     onUnlinkObsidian: () -> Unit,
     onToggleObsidianReadOnly: (Boolean) -> Unit,
-    onSignInGoogle: (String) -> Unit,
+    onSignInGoogle: () -> Unit,
     onSignOutGoogle: () -> Unit,
+    isSigningIn: Boolean = false,
     onSyncNow: () -> Unit,
     onToggleAutoSync: (Boolean) -> Unit,
     onToggleExportReports: (Boolean) -> Unit,
@@ -53,12 +54,11 @@ fun SyncCenterScreen(
 ) {
     BackHandler(onBack = onBack)
     val palette = LocalGlassPalette.current
-    var showClientIdDialog by remember { mutableStateOf(false) }
-    var webClientIdInput by remember { mutableStateOf("") }
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
+            .statusBarsPadding()
             .testTag("sync_center_screen"),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -135,31 +135,38 @@ fun SyncCenterScreen(
             }
         }
 
-        // Google Drive Cloud Sync
+        // Google Account & Firebase Cloud Sync
         item(key = "drive") {
             HeroLiquidGlassCard(cornerRadius = 20.dp) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             StatusPulseDot(if (syncStatus.driveConnected) SemanticColors.Win else palette.textMuted, 5.dp)
-                            Text("Google Drive Sync (drive.file)", style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
+                            Text("Google Account & Cloud Sync", style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
                         }
                         if (prefs.googleAccountEmail != null) {
                             TextButton(onClick = onSignOutGoogle) { Text("Sign Out", color = SemanticColors.Loss) }
                         }
                     }
                     Text(
-                        prefs.googleAccountEmail?.let { "Connected: $it • Folder: GlassEdge/" }
-                            ?: "Not signed in. Works 100% offline; connect Google Drive for cloud sync.",
+                        prefs.googleAccountEmail?.let {
+                            val namePart = prefs.googleAccountName?.takeIf { n -> n.isNotBlank() && n != it }?.let { n -> "$n • " } ?: ""
+                            "Signed in: $namePart$it • Private cloud backup active"
+                        } ?: "Sign in directly with your Google account to back up and sync trades, strategies, and reviews.",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.textSecondary
                     )
                     syncStatus.driveLastError?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall, color = SemanticColors.Warning)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (prefs.googleAccountEmail == null) {
-                            LiquidChip("Sign in with Google", true, { showClientIdDialog = true }, leadingIcon = Icons.Rounded.CloudQueue)
+                            LiquidChip(
+                                label = if (isSigningIn) "Signing in..." else "Sign in with Google",
+                                selected = true,
+                                onClick = { if (!isSigningIn) onSignInGoogle() },
+                                leadingIcon = Icons.Rounded.CloudQueue
+                            )
                         }
                         LiquidChip("Sync Now", prefs.googleAccountEmail != null, onSyncNow, leadingIcon = Icons.Rounded.Sync)
                     }
@@ -201,7 +208,7 @@ fun SyncCenterScreen(
                         Switch(checked = prefs.obsidianReadOnly, onCheckedChange = onToggleObsidianReadOnly)
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Export Markdown Reports (PC script untouched when OFF)", style = MaterialTheme.typography.bodySmall, color = palette.textPrimary, modifier = Modifier.weight(1f))
+                        Text("Export Summary Reports to Vault (PC script untouched when OFF)", style = MaterialTheme.typography.bodySmall, color = palette.textPrimary, modifier = Modifier.weight(1f))
                         Switch(checked = prefs.exportMarkdownReports, onCheckedChange = onToggleExportReports)
                     }
                 }
@@ -263,39 +270,6 @@ fun SyncCenterScreen(
                 }
             }
         }
-    }
-
-    if (showClientIdDialog) {
-        AlertDialog(
-            onDismissRequest = { showClientIdDialog = false },
-            containerColor = palette.glassElevated,
-            title = { Text("Google OAuth Client ID", color = palette.textPrimary) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "Paste your Web OAuth 2.0 Client ID from Google Cloud Console (with Drive API enabled & SHA-1 configured).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.textSecondary
-                    )
-                    OutlinedTextField(
-                        value = webClientIdInput,
-                        onValueChange = { webClientIdInput = it },
-                        placeholder = { Text("xxxx.apps.googleusercontent.com") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    showClientIdDialog = false
-                    onSignInGoogle(webClientIdInput.trim())
-                }) { Text("Continue", color = palette.accentTertiary) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClientIdDialog = false }) { Text("Cancel") }
-            }
-        )
     }
 }
 

@@ -30,7 +30,7 @@ fun GitHubUpdateDialog(
             val r = state.release
             AlertDialog(
                 onDismissRequest = onDismiss,
-                containerColor = palette.glassElevated,
+                containerColor = androidx.compose.ui.graphics.Color(0xEE0D1015),
                 icon = {
                     Icon(Icons.Rounded.NewReleases, contentDescription = null, tint = SemanticColors.Win)
                 },
@@ -67,7 +67,10 @@ fun GitHubUpdateDialog(
                 confirmButton = {
                     Button(
                         onClick = { onOpenInBrowser(r) },
-                        colors = ButtonDefaults.buttonColors(containerColor = palette.accentPrimary),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = palette.accentPrimary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Icon(Icons.Rounded.OpenInBrowser, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -85,7 +88,7 @@ fun GitHubUpdateDialog(
         is UpdateUiState.UpToDate -> {
             AlertDialog(
                 onDismissRequest = onDismiss,
-                containerColor = palette.glassElevated,
+                containerColor = androidx.compose.ui.graphics.Color(0xEE0D1015),
                 title = { Text("You're Up to Date", color = palette.textPrimary) },
                 text = { Text("GlassEdge v${state.currentVersion} is the latest release.", color = palette.textSecondary) },
                 confirmButton = {
@@ -96,7 +99,7 @@ fun GitHubUpdateDialog(
         is UpdateUiState.Error -> {
             AlertDialog(
                 onDismissRequest = onDismiss,
-                containerColor = palette.glassElevated,
+                containerColor = androidx.compose.ui.graphics.Color(0xEE0D1015),
                 title = { Text("Update Check Failed", color = palette.textPrimary) },
                 text = { Text(state.message, color = palette.textSecondary) },
                 confirmButton = {
